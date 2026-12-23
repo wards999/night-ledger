@@ -43,13 +43,13 @@ public enum UpdateResult: Equatable, Sendable {
 
 public enum Updates {
     /// The full list, because GitHub's "latest" address leaves out test releases.
-    public static let feed = URL(string: "https://api.github.com/repos/wards999/night-ledger/releases?per_page=20")!
-    public static let page = URL(string: "https://github.com/wards999/night-ledger/releases")!
+    public static let feed = URL(string: "https://api.github.com/repos/wards999/wake-trace/releases?per_page=20")!
+    public static let page = URL(string: "https://github.com/wards999/wake-trace/releases")!
     /// Files are only ever downloaded from addresses that start like this.
     public static let downloads = "https://github.com/wards999/"
 
     /// The file each release must hold. scripts/build-app.sh names it.
-    static func fileName(_ version: String) -> String { "SleepManager-\(version).dmg" }
+    static func fileName(_ version: String) -> String { "WakeTrace-\(version).dmg" }
 
     private struct Release: Decodable {
         struct Asset: Decodable {

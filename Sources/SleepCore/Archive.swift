@@ -6,7 +6,7 @@ public enum Archive {
     /// Where the app keeps its files. It was called Night Ledger up to 0.4, so that folder is
     /// renamed the first time. If that fails, the old folder stays in use and nothing is lost.
     public static func folder(in base: URL) -> URL {
-        let new = base.appending(path: "Sleep Manager", directoryHint: .isDirectory)
+        let new = base.appending(path: "Wake Trace", directoryHint: .isDirectory)
         let old = base.appending(path: "Night Ledger", directoryHint: .isDirectory)
         let files = FileManager.default
         guard !files.fileExists(atPath: new.path), files.fileExists(atPath: old.path) else { return new }

@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import ServiceManagement
 
-/// Opens Sleep Manager when the user logs in. Off unless chosen, and macOS keeps the setting.
+/// Opens Wake Trace when the user logs in. Off unless chosen, and macOS keeps the setting.
 @MainActor @Observable
 final class LoginItem {
     private(set) var isOn = false

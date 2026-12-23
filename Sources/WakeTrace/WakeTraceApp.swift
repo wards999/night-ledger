@@ -1,7 +1,7 @@
 import SwiftUI
 import SleepCore
 
-/// Sleep Manager lives in the menu bar. It has a Dock icon only while its window is open.
+/// Wake Trace lives in the menu bar. It has a Dock icon only while its window is open.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set by the app, because only SwiftUI can open its windows.
     var openWindow: () -> Void = {}
@@ -56,14 +56,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct SleepManagerApp: App {
+struct WakeTraceApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         let _ = delegate.openWindow = { openWindow(id: "main") }
-        Window("Sleep Manager", id: "main") {
+        Window("Wake Trace", id: "main") {
             MainView(model: model)
         }
         .defaultSize(width: 1080, height: 680)
@@ -78,7 +78,7 @@ struct SleepManagerApp: App {
             }
         }
 
-        MenuBarExtra("Sleep Manager", systemImage: "moon.zzz") {
+        MenuBarExtra("Wake Trace", systemImage: "moon.zzz") {
             MenuPanel(model: model, open: delegate.showWindow)
         }
         .menuBarExtraStyle(.window)
@@ -98,7 +98,7 @@ private struct MenuPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Sleep Manager").font(.headline)
+                Text("Wake Trace").font(.headline)
                 Spacer()
                 Button("Check Again", systemImage: "arrow.clockwise") { model.refresh() }
                     .labelStyle(.iconOnly).buttonStyle(.borderless).help("Read this Mac again")
@@ -114,7 +114,7 @@ private struct MenuPanel: View {
             }
             row("cup.and.saucer", "Awake now", awakeLines)
             Button(action: expand) {
-                Label("Open Sleep Manager", systemImage: "arrow.up.left.and.arrow.down.right").frame(maxWidth: .infinity)
+                Label("Open Wake Trace", systemImage: "arrow.up.left.and.arrow.down.right").frame(maxWidth: .infinity)
             }
             .controlSize(.large).buttonStyle(.borderedProminent)
             Divider()

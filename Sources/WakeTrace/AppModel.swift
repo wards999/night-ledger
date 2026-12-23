@@ -135,7 +135,7 @@ final class AppModel {
     /// `gone` checks the fresh list, because macOS can report success without cancelling.
     func cancelWakes(_ command: String, gone: @escaping ([ScheduledEvent]) -> Bool) {
         do {
-            guard try SettingsChanger.runAsAdministrator(command, prompt: "Sleep Manager wants to cancel scheduled wakes.") else { return }
+            guard try SettingsChanger.runAsAdministrator(command, prompt: "Wake Trace wants to cancel scheduled wakes.") else { return }
         } catch {
             scheduleMessage = error.localizedDescription
             return
@@ -166,7 +166,7 @@ final class AppModel {
         do {
             guard try SettingsChanger.runAsAdministrator(
                 wantOff ? SmartPowerNap.turnOffCommand : SmartPowerNap.restoreCommand,
-                prompt: "Sleep Manager wants to change Smart Power Nap.") else { return }
+                prompt: "Wake Trace wants to change Smart Power Nap.") else { return }
             refreshStatus()
             smartNapMessage = smartPowerNapOff == wantOff
                 ? "Smart Power Nap will change when you restart the Mac." : "macOS didn't keep the Smart Power Nap change."

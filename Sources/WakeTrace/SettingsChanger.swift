@@ -43,7 +43,7 @@ enum SettingsChanger {
 
         do {
             guard try runAsAdministrator((["/usr/bin/pmset"] + arguments).joined(separator: " "),
-                                         prompt: "Sleep Manager wants to change your sleep settings.") else {
+                                         prompt: "Wake Trace wants to change your sleep settings.") else {
                 try write(old)
                 return nil
             }

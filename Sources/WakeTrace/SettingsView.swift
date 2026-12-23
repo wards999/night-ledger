@@ -111,7 +111,7 @@ struct SettingsView: View {
 
     private var thisApp: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Sleep Manager").font(.headline)
+            Text("Wake Trace").font(.headline)
             HStack(spacing: 10) {
                 SettingIcon("menubar.rectangle", .indigo)
                 VStack(alignment: .leading, spacing: 2) {
@@ -151,8 +151,8 @@ struct SettingsView: View {
                 Button("Review Changes…") { model.isReviewing = true }.buttonStyle(.borderedProminent)
             } else {
                 let undo = model.undoChanges
-                Text(undo.isEmpty ? "Sleep Manager hasn't changed anything on this Mac."
-                     : undo.count == 1 ? "1 setting changed by Sleep Manager" : "\(undo.count) settings changed by Sleep Manager")
+                Text(undo.isEmpty ? "Wake Trace hasn't changed anything on this Mac."
+                     : undo.count == 1 ? "1 setting changed by Wake Trace" : "\(undo.count) settings changed by Wake Trace")
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Undo All…") { model.review(undo) }.disabled(undo.isEmpty)
@@ -297,7 +297,7 @@ private struct WhileAsleepView: View {
                 "Can wake the Mac about once an hour. The off switch is unofficial, needs a restart, and a macOS update may undo it.") {
                 Button(model.smartPowerNapOff ? "Restore…" : "Turn Off…") { model.isChangingSmartNap = true }
             }
-            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. This only works while Sleep Manager is running. You can close this window: it stays in the menu bar.")
+            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. This only works while Wake Trace is running. You can close this window: it stays in the menu bar.")
                 .font(.caption).foregroundStyle(.secondary)
             if let problem = actions.problem ?? model.smartNapMessage {
                 Label(problem, systemImage: "info.circle")
@@ -379,7 +379,7 @@ struct ReviewSheet: View {
                             }
                             // Only before the change: afterwards the ledger already holds the new value.
                             if !isWorking, !isDone, let item = model.ledger.undoable.first(where: { $0.id == change.id }), item.lastSet != change.from {
-                                Label("Something else has changed this since Sleep Manager set it to \(display(change, item.lastSet)).",
+                                Label("Something else has changed this since Wake Trace set it to \(display(change, item.lastSet)).",
                                       systemImage: "info.circle").font(.callout)
                             }
                         }

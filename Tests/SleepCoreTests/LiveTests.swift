@@ -70,7 +70,7 @@ final class LiveTests: XCTestCase {
     /// Really changes every setting this Mac offers, then undoes it. Only for throwaway build
     /// machines, so it does nothing unless asked.
     func testChangeAndUndoOnThisMac() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["SLEEP_MANAGER_CHANGE_SETTINGS"] == "1")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["WAKE_TRACE_CHANGE_SETTINGS"] == "1")
         let before = try snapshot()
         var changes: [SettingChange] = []
         for scope in [SettingScope.mains, .battery, .wholeMac] {
@@ -105,7 +105,7 @@ final class LiveTests: XCTestCase {
     }
 
     func testSmartPowerNapOverrideOnThisMac() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["SLEEP_MANAGER_CHANGE_SETTINGS"] == "1")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["WAKE_TRACE_CHANGE_SETTINGS"] == "1")
         func run(_ command: String) throws {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
@@ -134,7 +134,7 @@ final class LiveTests: XCTestCase {
     }
 
     func testCancelScheduledWakesOnThisMac() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["SLEEP_MANAGER_CHANGE_SETTINGS"] == "1")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["WAKE_TRACE_CHANGE_SETTINGS"] == "1")
         func schedule() throws -> [ScheduledEvent] { SettingsParser.parseSchedule(try pmset("-g", "sched")) }
         for day in ["01", "02"] {
             XCTAssertEqual(try shell("/usr/bin/pmset schedule wake '03/\(day)/30 03:00:00' 'night ledger-test'", asRoot: true), 0)
@@ -157,7 +157,7 @@ final class LiveTests: XCTestCase {
 
     /// Uses a disk image in place of a real drive.
     func testDriveComesBackAndIsNeverForced() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["SLEEP_MANAGER_CHANGE_SETTINGS"] == "1")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["WAKE_TRACE_CHANGE_SETTINGS"] == "1")
         let image = NSTemporaryDirectory() + "drive-\(UUID().uuidString).dmg"
         XCTAssertEqual(try shell("hdiutil create -size 20m -fs APFS -volname NLTest '\(image)' && hdiutil attach '\(image)'"), 0)
         defer { _ = try? shell("hdiutil detach -force /Volumes/NLTest; rm -f '\(image)'") }

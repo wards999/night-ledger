@@ -125,7 +125,7 @@ public enum SettingCommand {
         var scope: SettingScope?
         for change in changes.sorted(by: { ($0.id.scope.flag, $0.id.key) < ($1.id.scope.flag, $1.id.key) }) {
             guard EditableSettings.allows(change.id, change.to) else {
-                throw ChangeError("Sleep Manager can't set \(change.id.key) to \(change.to).")
+                throw ChangeError("Wake Trace can't set \(change.id.key) to \(change.to).")
             }
             if change.id.scope != scope { arguments.append(change.id.scope.flag) }
             scope = change.id.scope

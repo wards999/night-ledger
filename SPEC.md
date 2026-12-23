@@ -1,4 +1,4 @@
-# Sleep Manager (called Night Ledger up to 0.4): spec, stage 1
+# Wake Trace (called Night Ledger up to 0.4): spec, stage 1
 
 A Mac app that shows why your Mac woke, what is keeping it awake, and what it cost in battery, and later changes sleep settings with undo.
 Written 23 December 2026, before any app code. See the README for current status.
@@ -12,7 +12,7 @@ Written 23 December 2026, before any app code. See the README for current status
 
 Both tools can only change the settings macOS offers, so ours would not have more *control*. It can do more in explaining, reporting, alerting and undoing.
 
-| | Sleep Aid 1.5 | Lid Close Drain Detective 1.0.2 | Sleep Manager |
+| | Sleep Aid 1.5 | Lid Close Drain Detective 1.0.2 | Wake Trace |
 |---|---|---|---|
 | Last release | 8 April 2025 | 14 December 2026 | not built |
 | Listed macOS support | 10.13 to 15 | 14 and later | 26 and 27 |
@@ -170,7 +170,7 @@ Native Swift and SwiftUI, in two parts:
 - That is fine for personal use, and a poor fit for giving the app to other people.
 
 **Building and testing**
-- The code lives in a public GitHub repository, `wards999/night-ledger`, chosen by the owner on 23 December 2026.
+- The code lives in a public GitHub repository, `wards999/wake-trace`, chosen by the owner on 23 December 2026.
 - GitHub's `macos-26` machines compile it, run the tests, compare the parsers with that machine's own `pmset` output, and package the app.
 - Those machines have little or no real sleep history, so wake reasons still need checking on a real Mac.
 

@@ -21,7 +21,7 @@ jobs:
       - name: Test
         run: swift test
         env:
-          SLEEP_MANAGER_CHANGE_SETTINGS: "1" # A throwaway machine, so really change and undo.
+          WAKE_TRACE_CHANGE_SETTINGS: "1" # A throwaway machine, so really change and undo.
       - name: Build and launch
         run: |
           VERSION=99.0.0 SCREENSHOTS=1 bash scripts/build-app.sh
@@ -41,7 +41,7 @@ jobs:
       - name: Test
         run: swift test
         env:
-          SLEEP_MANAGER_CHANGE_SETTINGS: "1" # A throwaway machine, so really change and undo.
+          WAKE_TRACE_CHANGE_SETTINGS: "1" # A throwaway machine, so really change and undo.
   app:
     runs-on: macos-26-intel
     timeout-minutes: 20
@@ -51,7 +51,7 @@ jobs:
         run: bash scripts/build-app.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: SleepManager
+          name: WakeTrace
           path: build/*.dmg
   screenshots:
     runs-on: macos-26-intel

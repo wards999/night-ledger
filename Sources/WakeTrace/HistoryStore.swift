@@ -1,7 +1,7 @@
 import Foundation
 import SleepCore
 
-/// This Mac's saved sleep history: ~/Library/Application Support/Sleep Manager/history.json
+/// This Mac's saved sleep history: ~/Library/Application Support/Wake Trace/history.json
 enum HistoryStore {
     static let folder = Archive.folder(in: .applicationSupportDirectory)
     static let file = folder.appending(path: "history.json")

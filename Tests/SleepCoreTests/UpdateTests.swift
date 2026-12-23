@@ -7,7 +7,7 @@ final class UpdateTests: XCTestCase {
 
     private func release(_ tag: String, draft: Bool = false, test: Bool = false, file: String? = nil,
                          url: String = "https://github.com/wards999/x/update.dmg", digest: String? = nil) -> String {
-        let name = file ?? "SleepManager-\(tag.dropFirst()).dmg"
+        let name = file ?? "WakeTrace-\(tag.dropFirst()).dmg"
         return #"{"tag_name":"\#(tag)","draft":\#(draft),"prerelease":\#(test),"assets":[{"name":"\#(name)","browser_download_url":"\#(url)","digest":\#(digest ?? "\"sha256:\(digest64)\"")}]}"#
     }
 
@@ -61,17 +61,17 @@ final class UpdateTests: XCTestCase {
         let files = FileManager.default
         let base = files.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? files.removeItem(at: base) }
-        let old = base.appending(path: "Night Ledger"), new = base.appending(path: "Sleep Manager")
+        let old = base.appending(path: "Night Ledger"), new = base.appending(path: "Wake Trace")
         try files.createDirectory(at: old, withIntermediateDirectories: true)
         try Data("saved".utf8).write(to: old.appending(path: "history.json"))
 
-        XCTAssertEqual(Archive.folder(in: base).lastPathComponent, "Sleep Manager")
+        XCTAssertEqual(Archive.folder(in: base).lastPathComponent, "Wake Trace")
         XCTAssertEqual(try Data(contentsOf: new.appending(path: "history.json")), Data("saved".utf8))
         XCTAssertFalse(files.fileExists(atPath: old.path))
 
         // An old copy run later must not replace what the new one has saved.
         try files.createDirectory(at: old, withIntermediateDirectories: true)
-        XCTAssertEqual(Archive.folder(in: base).lastPathComponent, "Sleep Manager")
+        XCTAssertEqual(Archive.folder(in: base).lastPathComponent, "Wake Trace")
         XCTAssertEqual(try Data(contentsOf: new.appending(path: "history.json")), Data("saved".utf8))
     }
 }

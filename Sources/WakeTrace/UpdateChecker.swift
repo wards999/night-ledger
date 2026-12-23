@@ -66,13 +66,13 @@ enum UpdateChecker {
     private static func show(_ result: UpdateResult) {
         switch result {
         case .available(let update):
-            show("Sleep Manager \(update.version) is available",
+            show("Wake Trace \(update.version) is available",
                  "You have version \(currentVersion)." + (update.isTest ? " The new one is marked as a test release." : "")
                      + " Update Now downloads it from GitHub, checks it, replaces this copy and reopens the app.",
                  action: "Update Now", dismiss: "Later") { install(update) }
             if isTestingInstall { install(update) }
         case .upToDate:
-            show("You're up to date", "Sleep Manager \(currentVersion) is the newest version.")
+            show("You're up to date", "Wake Trace \(currentVersion) is the newest version.")
         case .noReleases:
             show("No releases yet", "You have version \(currentVersion). Nothing has been published to compare it with.")
         }
@@ -93,8 +93,8 @@ enum UpdateChecker {
         // Also false when macOS runs a new download from a read-only place until it is moved.
         guard app.pathExtension == "app",
               FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path) else {
-            show("Sleep Manager can't replace itself here",
-                 "Move Sleep Manager to your Applications folder and try again, or install the new version by hand.",
+            show("Wake Trace can't replace itself here",
+                 "Move Wake Trace to your Applications folder and try again, or install the new version by hand.",
                  offersPage: true)
             return
         }
@@ -115,7 +115,7 @@ enum UpdateChecker {
     /// Returns where the old copy went. If anything fails, the running copy is left in place.
     nonisolated private static func replace(_ app: URL, with update: AvailableUpdate) async throws -> URL {
         let files = FileManager.default
-        let work = files.temporaryDirectory.appending(path: "SleepManager-update-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let work = files.temporaryDirectory.appending(path: "WakeTrace-update-\(UUID().uuidString)", directoryHint: .isDirectory)
         try files.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: work) }
 
@@ -139,11 +139,11 @@ enum UpdateChecker {
         }
         // Beside the running copy, so the swap is a rename on the same disk.
         let folder = app.deletingLastPathComponent()
-        let new = folder.appending(path: ".SleepManager-new.app", directoryHint: .isDirectory)
-        let old = folder.appending(path: ".SleepManager-old.app", directoryHint: .isDirectory)
+        let new = folder.appending(path: ".WakeTrace-new.app", directoryHint: .isDirectory)
+        let old = folder.appending(path: ".WakeTrace-old.app", directoryHint: .isDirectory)
         try? files.removeItem(at: new)
         try? files.removeItem(at: old)
-        let copied = run("/usr/bin/ditto", mount.appending(path: "Sleep Manager.app").path, new.path)
+        let copied = run("/usr/bin/ditto", mount.appending(path: "Wake Trace.app").path, new.path)
         if !run("/usr/bin/hdiutil", "detach", mount.path) { _ = run("/usr/bin/hdiutil", "detach", "-force", mount.path) }
         do {
             guard copied else { throw Problem(errorDescription: "The new version couldn't be copied.") }
@@ -195,7 +195,7 @@ enum UpdateChecker {
         do {
             try shell.run()
         } catch {
-            show("The new version is installed", "Quit Sleep Manager and open it again to use it.")
+            show("The new version is installed", "Quit Wake Trace and open it again to use it.")
             return
         }
         // An open sheet would otherwise stop the app quitting.

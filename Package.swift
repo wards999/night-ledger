@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "SleepManager",
+    name: "WakeTrace",
     platforms: [.macOS(.v26)],
     targets: [
         .target(name: "SleepCore"),
-        .executableTarget(name: "SleepManager", dependencies: ["SleepCore"]),
+        .executableTarget(name: "WakeTrace", dependencies: ["SleepCore"]),
         .testTarget(name: "SleepCoreTests", dependencies: ["SleepCore"]),
     ],
     swiftLanguageModes: [.v5]

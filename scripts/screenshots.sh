@@ -6,17 +6,17 @@ cd "$(dirname "$0")/.."
 mkdir -p shots
 shoot() {
   local name="$1"; shift
-  open -n "build/Sleep Manager.app" "$@"
+  open -n "build/Wake Trace.app" "$@"
   sleep "${WAIT:-8}"
-  pgrep -x SleepManager
+  pgrep -x WakeTrace
   screencapture -x "shots/$name.png" || echo "no screenshot for $name"
-  pkill -x SleepManager
+  pkill -x WakeTrace
   sleep 1
 }
-open build/SleepManager-*.dmg
+open build/WakeTrace-*.dmg
 sleep 6
 screencapture -x shots/disk-image.png || echo "no screenshot for disk-image"
-hdiutil detach "/Volumes/Sleep Manager" -force
+hdiutil detach "/Volumes/Wake Trace" -force
 
 # The app was called Night Ledger up to 0.4: its saved files must move to the new name.
 support="$HOME/Library/Application Support"
@@ -26,13 +26,13 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
 fi
 shoot plain-launch
 if [ "${GITHUB_ACTIONS:-}" = true ]; then
-  [ -f "$support/Sleep Manager/kept.json" ]
+  [ -f "$support/Wake Trace/kept.json" ]
   [ ! -e "$support/Night Ledger" ]
-  echo "FILES MOVED: $(ls "$support/Sleep Manager" | tr '\n' ' ')"
+  echo "FILES MOVED: $(ls "$support/Wake Trace" | tr '\n' ' ')"
 fi
 
 # In the menu bar: no window or Dock icon at login or once the window is closed.
-kind() { lsappinfo info -only ApplicationType "$(lsappinfo find LSDisplayName="Sleep Manager" | head -1)"; }
+kind() { lsappinfo info -only ApplicationType "$(lsappinfo find LSDisplayName="Wake Trace" | head -1)"; }
 expect() { # what, wanted kind
   local now; now="$(kind)"
   echo "MENU BAR: $1: $now"
@@ -41,64 +41,64 @@ expect() { # what, wanted kind
 front() { # The app must be in front, with its own menus.
   local now; now="$(lsappinfo info -only name "$(lsappinfo front)")"
   echo "MENU BAR: $1: in front: $now"
-  [[ "$now" == *'"Sleep Manager"'* ]]
+  [[ "$now" == *'"Wake Trace"'* ]]
 }
-open -n "build/Sleep Manager.app" --args -example YES -atLogin YES
+open -n "build/Wake Trace.app" --args -example YES -atLogin YES
 sleep 8; screencapture -x shots/menu-bar-login.png || true
 expect "started at login" UIElement
-pkill -x SleepManager; sleep 1
-open -n --stderr "$PWD/shots/panel.log" "build/Sleep Manager.app" --args -example YES -atLogin YES -testPanel YES
+pkill -x WakeTrace; sleep 1
+open -n --stderr "$PWD/shots/panel.log" "build/Wake Trace.app" --args -example YES -atLogin YES -testPanel YES
 sleep 8; screencapture -x shots/menu-bar-panel.png || true
 sed 's/^/MENU BAR: /' shots/panel.log
 expect "panel open" UIElement
-first="$(pgrep -x SleepManager)"
-open "build/Sleep Manager.app"
+first="$(pgrep -x WakeTrace)"
+open "build/Wake Trace.app"
 sleep 5; screencapture -x shots/menu-bar-reopened.png || true
 expect "opened again" Foreground
 front "opened again"
-[ "$(pgrep -x SleepManager)" = "$first" ]
-pkill -x SleepManager; sleep 1
-open -n "build/Sleep Manager.app" --args -example YES -atLogin YES -testPanel YES -testExpand YES
+[ "$(pgrep -x WakeTrace)" = "$first" ]
+pkill -x WakeTrace; sleep 1
+open -n "build/Wake Trace.app" --args -example YES -atLogin YES -testPanel YES -testExpand YES
 sleep 12; screencapture -x shots/menu-bar-expanded.png || true
 expect "expanded from the panel" Foreground
 front "expanded from the panel"
-pkill -x SleepManager; sleep 1
-open -n "build/Sleep Manager.app" --args -example YES -testClose YES
+pkill -x WakeTrace; sleep 1
+open -n "build/Wake Trace.app" --args -example YES -testClose YES
 sleep 3; expect "opened by the user" Foreground
 front "opened by the user"
 sleep 7; screencapture -x shots/menu-bar-closed.png || true
 expect "window closed" UIElement
-pgrep -x SleepManager
-pkill -x SleepManager; sleep 1
+pgrep -x WakeTrace
+pkill -x WakeTrace; sleep 1
 
 # Ask GitHub for real. There must always be an answer, even if it is an error.
 echo "UPDATE CHECK: opened $(date -u +%T)"
-open -n --stderr "$PWD/shots/update-check.log" "build/Sleep Manager.app" --args -example YES -checkUpdates YES
+open -n --stderr "$PWD/shots/update-check.log" "build/Wake Trace.app" --args -example YES -checkUpdates YES
 answer="Message on screen: true"
 sleep 8
 if ! grep -Eqs "$answer" shots/update-check.log; then
   # Show what the app is waiting for.
-  sample SleepManager 2 -file shots/update-check-sample.txt > /dev/null || true
+  sample WakeTrace 2 -file shots/update-check-sample.txt > /dev/null || true
   sed -n '/Call graph/,/^$/p' shots/update-check-sample.txt | head -70 | cut -c1-170 | sed 's/^/WAITING: /'
 fi
 for _ in $(seq 60); do grep -Eqs "$answer" shots/update-check.log && break; sleep 1; done
 sleep 2; screencapture -x shots/update-check.png || true
 sed 's/^/UPDATE CHECK: /' shots/update-check.log
 if ! grep -Eq "$answer" shots/update-check.log; then
-  sample SleepManager 3 -file shots/update-check-sample.txt || true
+  sample WakeTrace 3 -file shots/update-check-sample.txt || true
   exit 1
 fi
-pkill -x SleepManager; sleep 1
+pkill -x WakeTrace; sleep 1
 shoot advanced --args -example YES -section settings -advanced YES
 shoot review --args -section settings -testReview YES
 
 # Throwaway build machines only: make a real change from inside the app.
 if [ "${GITHUB_ACTIONS:-}" = true ]; then
-  open -n "build/Sleep Manager.app" --args -section settings -testReview YES -testApply YES
+  open -n "build/Wake Trace.app" --args -section settings -testReview YES -testApply YES
   sleep 20
   screencapture -x shots/password.png || true
   echo "PROMPT process: $(pgrep -l SecurityAgent || echo none)"
-  pkill -x SleepManager; pkill -x SecurityAgent || true
+  pkill -x WakeTrace; pkill -x SecurityAgent || true
   sleep 2
 
   # Nobody can type a password here, so let this machine approve administrator requests.
@@ -114,25 +114,25 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
 fi
 # A whole update, from a release list on this machine. update/ is made before the app is built.
 if [ "${GITHUB_ACTIONS:-}" = true ]; then
-  installed="/Applications/Sleep Manager.app"
+  installed="/Applications/Wake Trace.app"
   version() { plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist"; }
   offer() { # fingerprint
-    printf '[{"tag_name":"v99.0.0","draft":false,"prerelease":false,"assets":[{"name":"SleepManager-99.0.0.dmg","browser_download_url":"file://%s/update/SleepManager-99.0.0.dmg","digest":"sha256:%s"}]}]' "$PWD" "$1" > update/feed.json
+    printf '[{"tag_name":"v99.0.0","draft":false,"prerelease":false,"assets":[{"name":"WakeTrace-99.0.0.dmg","browser_download_url":"file://%s/update/WakeTrace-99.0.0.dmg","digest":"sha256:%s"}]}]' "$PWD" "$1" > update/feed.json
   }
-  ditto "build/Sleep Manager.app" "$installed"
+  ditto "build/Wake Trace.app" "$installed"
   before="$(version)"
   login() { # Prints macOS's answer: 1 is on.
     open -n --stderr "$PWD/update/login.log" "$installed" --args -example YES -testLogin YES -section settings -advanced YES
     sleep 8; screencapture -x "shots/login-$1.png" || true
     sed "s/^/LOGIN ITEM $1: /" update/login.log
-    pkill -x SleepManager; sleep 1
+    pkill -x WakeTrace; sleep 1
   }
   login before-update
 
-  offer "$(shasum -a 256 update/SleepManager-99.0.0.dmg | cut -d' ' -f1)"
+  offer "$(shasum -a 256 update/WakeTrace-99.0.0.dmg | cut -d' ' -f1)"
   open -n "$installed" --args -example YES -section settings -checkUpdates YES -updateFeed "file://$PWD/update/feed.json"
   sleep 12; screencapture -x shots/update-offered.png || true
-  pkill -x SleepManager; sleep 1
+  pkill -x WakeTrace; sleep 1
 
   # A file that doesn't match its fingerprint must change nothing.
   offer "$(printf '0%.0s' {1..64})"
@@ -142,15 +142,15 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   sed 's/^/REFUSAL: /' update/refused.log
   grep -q "didn't match the fingerprint" update/refused.log
   grep -q "$answer" update/refused.log
-  pkill -x SleepManager; sleep 1
+  pkill -x WakeTrace; sleep 1
   [ "$(version)" = "$before" ]
   echo "BAD UPDATE REFUSED: still $(version)"
 
-  offer "$(shasum -a 256 update/SleepManager-99.0.0.dmg | cut -d' ' -f1)"
+  offer "$(shasum -a 256 update/WakeTrace-99.0.0.dmg | cut -d' ' -f1)"
   open -n "$installed" --args -example YES -testInstall YES -checkUpdates YES -updateFeed "file://$PWD/update/feed.json"
-  until first="$(pgrep -x SleepManager)"; do sleep 0.1; done
+  until first="$(pgrep -x WakeTrace)"; do sleep 0.1; done
   for _ in $(seq 30); do
-    now="$(pgrep -x SleepManager || true)"
+    now="$(pgrep -x WakeTrace || true)"
     [ "$(version 2>/dev/null)" = 99.0.0 ] && [ -n "$now" ] && [ "$now" != "$first" ] && break
     sleep 1
   done
@@ -159,9 +159,9 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   [ -n "$now" ]
   [ "$now" != "$first" ]
   codesign --verify --deep --strict "$installed"
-  [ -z "$(ls -A /Applications | grep '^\.SleepManager' || true)" ]
+  [ -z "$(ls -A /Applications | grep '^\.WakeTrace' || true)" ]
   echo "UPDATED: $before to $(version), reopened by itself, nothing left behind"
-  pkill -x SleepManager; sleep 1
+  pkill -x WakeTrace; sleep 1
   login after-update
 fi
 
