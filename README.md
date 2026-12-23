@@ -4,6 +4,8 @@ A Mac app that shows why your Mac woke up and what is keeping it awake. Requires
 
 **Status: early version 0.2.** It never asks for a password or changes a setting. It uses the network only when you choose Check for Updates.
 
+**[Download the newest version](https://github.com/wards999/night-ledger/releases)**
+
 - A card for each night: battery lost, drain rating, background wakes, causes and settings to check
 - Repeat causes across nights
 - Reports as plain text or Markdown, shown to you before you copy or save them
