@@ -38,6 +38,11 @@ expect() { # what, wanted kind
   echo "MENU BAR: $1: $now"
   [[ "$now" == *"\"$2\""* ]]
 }
+front() { # The app must be in front, with its own menus.
+  local now; now="$(lsappinfo info -only name "$(lsappinfo front)")"
+  echo "MENU BAR: $1: in front: $now"
+  [[ "$now" == *'"Sleep Manager"'* ]]
+}
 open -n "build/Sleep Manager.app" --args -example YES -atLogin YES
 sleep 8; screencapture -x shots/menu-bar-login.png || true
 expect "started at login" UIElement
@@ -50,10 +55,17 @@ first="$(pgrep -x SleepManager)"
 open "build/Sleep Manager.app"
 sleep 5; screencapture -x shots/menu-bar-reopened.png || true
 expect "opened again" Foreground
+front "opened again"
 [ "$(pgrep -x SleepManager)" = "$first" ]
+pkill -x SleepManager; sleep 1
+open -n "build/Sleep Manager.app" --args -example YES -atLogin YES -testPanel YES -testExpand YES
+sleep 12; screencapture -x shots/menu-bar-expanded.png || true
+expect "expanded from the panel" Foreground
+front "expanded from the panel"
 pkill -x SleepManager; sleep 1
 open -n "build/Sleep Manager.app" --args -example YES -testClose YES
 sleep 3; expect "opened by the user" Foreground
+front "opened by the user"
 sleep 7; screencapture -x shots/menu-bar-closed.png || true
 expect "window closed" UIElement
 pgrep -x SleepManager

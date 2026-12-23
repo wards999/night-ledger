@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { self?.leaveDockIfNoWindow() }
         }
         // Nobody asked to see it when macOS starts it at login.
-        if !LoginItem.startedThisCopy { DispatchQueue.main.async { self.showWindow() } }
+        if LoginItem.startedThisCopy { NSApp.setActivationPolicy(.accessory) } else { showWindow() }
         #if SCREENSHOTS
         if UserDefaults.standard.bool(forKey: "testPanel") {
             // Clicks the menu bar icon, as the user would.
@@ -41,8 +41,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showWindow() {
         NSApp.setActivationPolicy(.regular)
-        openWindow()
-        NSApp.activate()
+        // macOS needs a moment to accept the change, or the window opens behind other apps.
+        DispatchQueue.main.async {
+            self.openWindow()
+            NSApp.activate()
+        }
     }
 
     private func leaveDockIfNoWindow() {
@@ -110,10 +113,7 @@ private struct MenuPanel: View {
                 row("sun.max", "Last wake", [wake.date.formatted(date: .abbreviated, time: .shortened), wake.cause.title])
             }
             row("cup.and.saucer", "Awake now", awakeLines)
-            Button {
-                dismiss()
-                open()
-            } label: {
+            Button(action: expand) {
                 Label("Open Sleep Manager", systemImage: "arrow.up.left.and.arrow.down.right").frame(maxWidth: .infinity)
             }
             .controlSize(.large).buttonStyle(.borderedProminent)
@@ -130,7 +130,19 @@ private struct MenuPanel: View {
         }
         .padding(16)
         .frame(width: 320)
-        .onAppear { model.refresh() }
+        .onAppear {
+            model.refresh()
+            #if SCREENSHOTS
+            if UserDefaults.standard.bool(forKey: "testExpand") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { expand() }
+            }
+            #endif
+        }
+    }
+
+    private func expand() {
+        dismiss()
+        open()
     }
 
     private var awakeLines: [String] {
