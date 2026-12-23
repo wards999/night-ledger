@@ -3,7 +3,7 @@ import IOKit.ps
 import IOKit.pwr_mgt
 import SleepCore
 
-/// Everything the app reads from this Mac. Nothing here changes a setting.
+/// Everything the app reads from this Mac. Nothing here changes a setting; see SettingsChanger.
 enum MacReader {
     struct ReadError: LocalizedError {
         let errorDescription: String?

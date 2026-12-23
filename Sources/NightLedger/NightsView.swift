@@ -72,7 +72,7 @@ struct NightsView: View {
                     .frame(width: 310)
                     Divider()
                     if let selected {
-                        NightDetail(night: selected, advice: model.advice(for: selected))
+                        NightDetail(night: selected, advice: model.advice(for: selected)) { model.review([$0]) }
                     }
                 }
             }
@@ -191,6 +191,7 @@ private struct BatteryBar: View {
 private struct NightDetail: View {
     let night: Night
     let advice: [Suggestion]
+    let fix: (SettingChange) -> Void
 
     var body: some View {
         ScrollView {
@@ -229,6 +230,9 @@ private struct NightDetail: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(suggestion.title)
                                 Text(suggestion.detail).font(.callout).foregroundStyle(.secondary)
+                                if let change = suggestion.fix {
+                                    Button("Turn Off…") { fix(change) }
+                                }
                             }
                         }
                     }

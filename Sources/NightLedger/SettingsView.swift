@@ -1,0 +1,349 @@
+import AppKit
+import SwiftUI
+import SleepCore
+
+struct SettingsView: View {
+    @Bindable var model: AppModel
+
+    private var profiles: [PowerProfile] { model.settings.profiles.sorted { $0.source < $1.source } }
+    private var reported: Set<String> { Set(profiles.flatMap { $0.settings.map(\.key) }) }
+    private var readOnly: [String] {
+        reported.filter { EditableSettings.control(for: $0) == nil }
+            .sorted { SettingInfo.describe($0).name.localizedCompare(SettingInfo.describe($1).name) == .orderedAscending }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    if let error = model.settingsError ?? model.ledgerError {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                    }
+                    if model.settings.sleepDisabled {
+                        Label("Sleep is switched off completely on this Mac.", systemImage: "exclamationmark.triangle")
+                    }
+                    Text("Only settings this Mac reports are listed. Nothing changes until you review it and enter your password.")
+                        .foregroundStyle(.secondary)
+                    ForEach(EditableSettings.Group.allCases.filter { $0 != .advanced }, id: \.self) { group($0) }
+                    WhileAsleepView(model: model)
+                    DisclosureGroup("Advanced", isExpanded: $model.showsAdvanced) {
+                        VStack(alignment: .leading, spacing: 26) {
+                            grid(EditableSettings.keys(in: .advanced).filter(reported.contains), editable: true)
+                            neverSleepRow
+                            if !readOnly.isEmpty {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text("Shown only").font(.headline)
+                                    grid(readOnly, editable: false)
+                                }
+                            }
+                        }
+                        .padding(.top, 12)
+                    }
+                    .font(.body)
+                    SystemSettingsLinks()
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Divider()
+            bar
+        }
+        .navigationTitle("Settings")
+        .onAppear { model.refreshStatus() }
+    }
+
+    @ViewBuilder private func group(_ group: EditableSettings.Group) -> some View {
+        let keys = EditableSettings.keys(in: group).filter(reported.contains)
+        if !keys.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(group.rawValue).font(.headline)
+                grid(keys, editable: true)
+            }
+        }
+    }
+
+    private func grid(_ keys: [String], editable: Bool) -> some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 12) {
+            GridRow {
+                Text("Setting").frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(profiles) { profile in
+                    Text(profile.title + (profile.source == model.powerSource ? " (now)" : ""))
+                        .frame(width: 130, alignment: .leading)
+                }
+            }
+            .font(.callout).foregroundStyle(.secondary)
+            ForEach(keys, id: \.self) { key in
+                GridRow {
+                    SettingName(key: key)
+                    ForEach(profiles) { profile in
+                        if let setting = profile.settings.first(where: { $0.key == key }) {
+                            if editable, let scope = SettingScope(rawValue: profile.source) {
+                                SettingControl(model: model, id: SettingID(scope, key))
+                            } else {
+                                Text(SettingInfo.display(setting)).textSelection(.enabled)
+                            }
+                        } else {
+                            Text("Not offered").foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var neverSleepRow: some View {
+        HStack(alignment: .firstTextBaseline) {
+            SettingName(key: EditableSettings.sleepDisabledKey).frame(maxWidth: .infinity, alignment: .leading)
+            SettingControl(model: model, id: SettingID(.wholeMac, EditableSettings.sleepDisabledKey))
+        }
+    }
+
+    private var bar: some View {
+        HStack {
+            let count = model.pendingChanges.count
+            if count > 0 {
+                Text(count == 1 ? "1 change not made yet" : "\(count) changes not made yet")
+                Spacer()
+                Button("Discard") { model.pending = [:] }
+                Button("Review Changes…") { model.isReviewing = true }.buttonStyle(.borderedProminent)
+            } else {
+                let undo = model.undoChanges
+                Text(undo.isEmpty ? "Night Ledger hasn't changed anything on this Mac."
+                     : undo.count == 1 ? "1 setting changed by Night Ledger" : "\(undo.count) settings changed by Night Ledger")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Undo All…") { model.review(undo) }.disabled(undo.isEmpty)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+}
+
+extension PowerProfile {
+    var title: String {
+        switch source {
+        case "AC Power": "Plugged in"
+        case "Battery Power": "On battery"
+        default: source
+        }
+    }
+}
+
+private struct SettingName: View {
+    let key: String
+
+    var body: some View {
+        let info = SettingInfo.describe(key)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(info.name)
+            Text(info.help).font(.caption).foregroundStyle(.secondary)
+        }
+        .help(key)
+    }
+}
+
+/// Shows the value and collects a wanted one. It doesn't change the Mac.
+private struct SettingControl: View {
+    let model: AppModel
+    let id: SettingID
+
+    private static let minutes = [0, 1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180]
+    private var current: String { model.settings.value(id) ?? "" }
+    private var label: String { "\(SettingInfo.describe(id.key).name), \(id.scope.title)" }
+    private var wanted: Binding<String> {
+        Binding { model.pending[id] ?? current } set: { model.want(id, $0) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            control.labelsHidden().accessibilityLabel(label)
+            if model.pending[id] != nil {
+                Text("Now \(display(current))").font(.caption).foregroundStyle(.orange)
+            } else if let undo = model.undoChanges.first(where: { $0.id == id }) {
+                Button("Undo to \(display(undo.to))") { model.want(id, undo.to) }
+                    .buttonStyle(.link).font(.caption)
+            }
+        }
+        .frame(width: 130, alignment: .leading)
+    }
+
+    @ViewBuilder private var control: some View {
+        switch EditableSettings.control(for: id.key) {
+        case .onOff where current == "0" || current == "1":
+            Toggle(label, isOn: Binding { wanted.wrappedValue == "1" } set: { wanted.wrappedValue = $0 ? "1" : "0" })
+                .toggleStyle(.switch)
+        case .minutes:
+            picker(Set(Self.minutes + [Int(current), Int(wanted.wrappedValue)].compactMap { $0 }).sorted().map(String.init))
+        case .choice(let values):
+            picker(values.contains(current) ? values : values + [current])
+        default:
+            Text(display(current))
+        }
+    }
+
+    private func picker(_ values: [String]) -> some View {
+        Picker(label, selection: wanted) {
+            ForEach(values, id: \.self) { Text(display($0)).tag($0) }
+        }
+    }
+
+    private func display(_ value: String) -> String { SettingInfo.display(PowerSetting(key: id.key, value: value)) }
+}
+
+private struct WhileAsleepView: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        @Bindable var radios = model.radios
+        VStack(alignment: .leading, spacing: 10) {
+            Text("While asleep (experimental)").font(.headline)
+            row("Turn Wi-Fi off during sleep",
+                radios.hasWifi ? "Stops network wakes. Find My and wake over Wi-Fi won't work while asleep." : "No Wi-Fi was found on this Mac.") {
+                Toggle("Turn Wi-Fi off during sleep", isOn: $radios.wifiOff).disabled(!radios.hasWifi)
+            }
+            row("Turn Bluetooth off during sleep",
+                radios.hasBluetooth
+                    ? "Stops headphones and other devices waking the Mac. A Bluetooth keyboard or mouse can't wake it either, so use the lid or power button."
+                    : "This version of macOS doesn't offer a way to do this.") {
+                Toggle("Turn Bluetooth off during sleep", isOn: $radios.bluetoothOff).disabled(!radios.hasBluetooth)
+            }
+            row("Smart Power Nap",
+                "Can wake the Mac about once an hour. The off switch is unofficial, needs a restart, and a macOS update may undo it.") {
+                Button(model.smartPowerNapOff ? "Restore…" : "Turn Off…") { model.isChangingSmartNap = true }
+            }
+            Text("Wi-Fi and Bluetooth come back on when the Mac wakes fully. This only works while Night Ledger is running.")
+                .font(.caption).foregroundStyle(.secondary)
+            if let problem = radios.problem ?? model.smartNapMessage {
+                Label(problem, systemImage: "info.circle")
+            }
+        }
+        .confirmationDialog(model.smartPowerNapOff ? "Restore Smart Power Nap?" : "Turn off Smart Power Nap?",
+                            isPresented: $model.isChangingSmartNap) {
+            Button(model.smartPowerNapOff ? "Restore" : "Turn Off") { model.toggleSmartPowerNap() }
+        } message: {
+            Text(model.smartPowerNapOff
+                 ? "This removes the override, so macOS makes its own choice again after a restart."
+                 : "This adds an override to \(SmartPowerNap.file). Apple doesn't document it. It takes effect after a restart, and you can restore it here.")
+        }
+    }
+
+    private func row(_ title: String, _ help: String, @ViewBuilder control: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 24) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(help).font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            control().toggleStyle(.switch).labelsHidden().frame(width: 130, alignment: .leading)
+        }
+    }
+}
+
+/// Things macOS lets only the user change.
+private struct SystemSettingsLinks: View {
+    private static let links = [
+        ("Battery", "com.apple.Battery-Settings.extension"),
+        ("Notifications", "com.apple.Notifications-Settings.extension"),
+        ("Siri", "com.apple.Siri-Settings.extension"),
+        ("Location Services", "com.apple.settings.PrivacySecurity.extension?Privacy_LocationServices"),
+        ("Login Items", "com.apple.LoginItems-Settings.extension"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Only in System Settings").font(.headline)
+            Text("macOS doesn't let apps switch these. They can also affect sleep.").foregroundStyle(.secondary)
+            HStack {
+                ForEach(Self.links, id: \.0) { name, address in
+                    Button(name) {
+                        if let url = URL(string: "x-apple.systempreferences:" + address) { NSWorkspace.shared.open(url) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Shows exactly what will happen before the password prompt, and what happened after it.
+struct ReviewSheet: View {
+    let model: AppModel
+    @State private var changes: [SettingChange]
+    @State private var isWorking = false
+    @State private var result: String?
+    @State private var isDone = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: AppModel) {
+        self.model = model
+        _changes = State(initialValue: model.pendingChanges)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(isDone ? "Changes" : "Review changes").font(.title3.weight(.semibold))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(changes, id: \.id) { change in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("\(SettingInfo.describe(change.id.key).name), \(change.id.scope.title)")
+                            Text("\(display(change, change.from)) → \(display(change, change.to))").font(.headline)
+                            if let warning = change.warning {
+                                Label(warning, systemImage: "exclamationmark.triangle").font(.callout)
+                            }
+                            if let item = model.ledger.undoable.first(where: { $0.id == change.id }), item.lastSet != change.from {
+                                Label("Something else has changed this since Night Ledger set it to \(display(change, item.lastSet)).",
+                                      systemImage: "info.circle").font(.callout)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let arguments = try? SettingCommand.arguments(for: changes), !isDone {
+                Text("Command: pmset \(arguments.joined(separator: " "))")
+                    .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            if let result { Text(result) }
+            HStack {
+                if !isDone { Text("macOS will ask for your password.").font(.callout).foregroundStyle(.secondary) }
+                Spacer()
+                if isDone {
+                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                    Button("Make Changes") { apply() }.keyboardShortcut(.defaultAction).disabled(isWorking || changes.isEmpty)
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 520, height: 400)
+        .interactiveDismissDisabled(isWorking)
+        #if SCREENSHOTS
+        .task { if UserDefaults.standard.bool(forKey: "testApply") { apply() } }
+        #endif
+    }
+
+    private func display(_ change: SettingChange, _ value: String) -> String {
+        SettingInfo.display(PowerSetting(key: change.id.key, value: value))
+    }
+
+    private func apply() {
+        isWorking = true
+        result = nil
+        Task {
+            do {
+                if let failed = try await model.apply(changes) {
+                    isDone = true
+                    result = failed.isEmpty ? "Done. macOS now reports the new values."
+                        : "macOS didn't keep: " + failed.map { SettingInfo.describe($0.id.key).name }.joined(separator: ", ")
+                            + ". This Mac may not support changing it."
+                } else {
+                    result = "Cancelled. Nothing was changed."
+                }
+            } catch {
+                result = error.localizedDescription
+            }
+            isWorking = false
+        }
+    }
+}

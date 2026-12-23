@@ -2,7 +2,8 @@
 import XCTest
 @testable import SleepCore
 
-/// Compares the parsers with this Mac's own output. Reads only; changes nothing.
+/// Compares the parsers with this Mac's own output. Reads only, unless a build machine
+/// asks for the change tests.
 final class LiveTests: XCTestCase {
     private func pmset(_ arguments: String...) throws -> String {
         let process = Process()
@@ -44,6 +45,75 @@ final class LiveTests: XCTestCase {
         XCTAssertFalse(profiles.isEmpty)
         XCTAssertEqual(profiles.map(\.settings.count).reduce(0, +), expected)
         print("LIVE settings: \(profiles.flatMap { p in p.settings.map { "\(p.source)/\($0.key)=\($0.value)" } })")
+    }
+
+    private func snapshot() throws -> SettingsSnapshot {
+        SettingsSnapshot(profiles: SettingsParser.parseProfiles(try pmset("-g", "custom")),
+                         sleepDisabled: SettingsParser.sleepDisabled(in: try pmset("-g")))
+    }
+
+    private func change(_ changes: [SettingChange]) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+        process.arguments = ["-n", "/usr/bin/pmset"] + (try SettingCommand.arguments(for: changes))
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        // macOS stores settings a moment after the command returns.
+        for _ in 0..<20 {
+            let now = try snapshot()
+            if changes.allSatisfy({ now.value($0.id) == $0.to }) { return }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+    }
+
+    /// Really changes every setting this Mac offers, then undoes it. Only for throwaway build
+    /// machines, so it does nothing unless asked.
+    func testChangeAndUndoOnThisMac() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["NIGHT_LEDGER_CHANGE_SETTINGS"] == "1")
+        let before = try snapshot()
+        var changes: [SettingChange] = []
+        for scope in [SettingScope.mains, .battery, .wholeMac] {
+            for key in EditableSettings.Group.allCases.flatMap(EditableSettings.keys) {
+                let id = SettingID(scope, key)
+                if (scope == .wholeMac) != (key == EditableSettings.sleepDisabledKey) { continue }
+                guard let old = before.value(id), let control = EditableSettings.control(for: key) else { continue }
+                let new = switch control {
+                case .onOff: old == "1" ? "0" : "1"
+                case .minutes: old == "20" ? "21" : "20"
+                case .choice: old == "3" ? "0" : "3"
+                }
+                changes.append(SettingChange(id, from: old, to: new))
+            }
+        }
+        try change(changes)
+        let changed = try snapshot()
+        let kept = changes.filter { changed.value($0.id) == $0.to }
+        print("LIVE changed \(kept.count) of \(changes.count): \(kept.map(\.id.key)) not kept: \(changes.filter { !kept.contains($0) }.map(\.id.key))")
+        XCTAssertFalse(kept.isEmpty)
+
+        var ledger = ChangeLedger()
+        ledger.add(kept)
+        try change(ledger.undoChanges(from: changed))
+        XCTAssertEqual(try snapshot(), before)
+    }
+
+    func testSmartPowerNapOverrideOnThisMac() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["NIGHT_LEDGER_CHANGE_SETTINGS"] == "1")
+        func run(_ command: String) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+            process.arguments = ["-n", "/bin/sh", "-c", command]
+            try process.run()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+        }
+        func isOff() -> Bool { SmartPowerNap.isTurnedOff(FileManager.default.contents(atPath: SmartPowerNap.file)) }
+        XCTAssertFalse(isOff())
+        try run(SmartPowerNap.turnOffCommand)
+        XCTAssertTrue(isOff())
+        try run(SmartPowerNap.restoreCommand)
+        XCTAssertFalse(isOff())
     }
 }
 #endif

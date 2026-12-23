@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#4b4fc4"/><stop offset="0.55" stop-color="#27276f"/><stop offset="1" stop-color="#12123a"/>
+    </linearGradient>
+    <linearGradient id="moon" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#f6c667"/>
+    </linearGradient>
+    <mask id="bite"><rect width="1024" height="1024" fill="#fff"/><circle cx="586" cy="318" r="172" fill="#000"/></mask>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sky)"/>
+  <circle cx="490" cy="382" r="196" fill="url(#moon)" mask="url(#bite)"/>
+  <circle cx="742" cy="268" r="15" fill="#fff" opacity=".9"/><circle cx="674" cy="408" r="10" fill="#fff" opacity=".7"/>
+  <g stroke-linecap="round" stroke-width="40" fill="none">
+    <path d="M266 662H758" stroke="#fff" opacity=".92"/>
+    <path d="M266 740H470" stroke="#fff" opacity=".6"/><path d="M548 740H620" stroke="#ff9f5a"/><path d="M698 740H758" stroke="#fff" opacity=".6"/>
+    <path d="M266 818H610" stroke="#fff" opacity=".35"/>
+  </g>
+</svg>

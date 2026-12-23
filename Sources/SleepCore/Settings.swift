@@ -99,8 +99,8 @@ public enum SettingInfo {
         "lidwake": .init(name: "Wake when the lid opens", help: "Wakes a laptop when you open it."),
         "ttyskeepawake": .init(name: "Stay awake for remote users", help: "Stops idle sleep while a remote login is in use."),
         "proximitywake": .init(name: "Wake for nearby devices", help: "Lets your other Apple devices nearby wake this Mac."),
-        "standby": .init(name: "Deep sleep", help: "Saves memory to disk after a long sleep to use less power."),
-        "hibernatemode": .init(name: "Hibernation mode", help: "0 keeps memory powered, 3 also saves a copy to disk, 25 saves to disk and cuts power."),
+        "standby": .init(name: "Deep sleep (standby)", help: "Saves memory to disk after a long sleep to use less power."),
+        "hibernatemode": .init(name: "Hibernation mode", help: "Where open work is kept during sleep. Memory and disk is safest on a laptop."),
         "hibernatefile": .init(name: "Hibernation file", help: "Where memory is saved."),
         "lessbright": .init(name: "Dim the screen slightly", help: "Lowers brightness on this power source."),
         "halfdim": .init(name: "Dim before turning display off", help: "Shows a dimmed screen first."),
@@ -108,12 +108,13 @@ public enum SettingInfo {
         "lowpowermode": .init(name: "Low Power Mode", help: "Uses less energy by slowing the Mac a little."),
         "powermode": .init(name: "Energy mode", help: "Automatic, Low Power or High Power."),
         "networkoversleep": .init(name: "Network services in sleep", help: "Apple says changing this isn't supported."),
+        "disablesleep": .init(name: "Never sleep at all", help: "Stops every kind of sleep, even with the lid closed."),
         "Sleep On Power Button": .init(name: "Power button sleeps the Mac", help: "Whether pressing the power button starts sleep."),
     ]
     private static let minutes: Set = ["displaysleep", "sleep", "disksleep"]
     private static let switches: Set = [
         "womp", "powernap", "tcpkeepalive", "acwake", "lidwake", "ttyskeepawake", "proximitywake",
-        "standby", "lessbright", "halfdim", "autorestart", "lowpowermode", "Sleep On Power Button",
+        "standby", "lessbright", "halfdim", "autorestart", "lowpowermode", "disablesleep", "Sleep On Power Button",
     ]
 
     public static func describe(_ key: String) -> Description {
@@ -129,6 +130,9 @@ public enum SettingInfo {
         if switches.contains(setting.key) {
             if setting.value == "1" { return "On" }
             if setting.value == "0" { return "Off" }
+        }
+        if setting.key == "hibernatemode" {
+            return ["0": "Memory only", "3": "Memory and disk", "25": "Disk only"][setting.value] ?? setting.value
         }
         if setting.key == "powermode" {
             return ["0": "Automatic", "1": "Low Power", "2": "High Power"][setting.value] ?? setting.value

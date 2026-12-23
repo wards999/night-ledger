@@ -49,10 +49,20 @@ final class AppModel {
 
     private(set) var blockers: [Blocker] = []
     private(set) var blockersError: String?
-    private(set) var profiles: [PowerProfile] = []
+    private(set) var settings = SettingsSnapshot()
     private(set) var schedule: [ScheduledEvent] = []
     private(set) var settingsError: String?
-    private(set) var sleepDisabled = false
+
+    /// Values the user has chosen but not yet applied.
+    var pending: [SettingID: String] = [:]
+    var isReviewing = false
+    var showsAdvanced = false
+    private(set) var ledger = ChangeLedger()
+    private(set) var ledgerError: String?
+    let radios = SleepRadios()
+    private(set) var smartPowerNapOff = false
+    private(set) var smartNapMessage: String?
+    var isChangingSmartNap = false
     private(set) var powerSource: String?
 
     /// Each load gets a number so a slow one can't overwrite a newer choice.
@@ -68,6 +78,7 @@ final class AppModel {
         refreshStatus()
         if options.bool(forKey: "example") { loadExample() } else { loadThisMac() }
 
+        showsAdvanced = options.bool(forKey: "advanced")
         if options.bool(forKey: "checkUpdates") { UpdateChecker.check() }
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -81,13 +92,55 @@ final class AppModel {
     /// Current settings are only quoted for this Mac's own log.
     func advice(for night: Night) -> [Suggestion] {
         let used = night.events[0].powerSource == "AC" ? "AC Power" : "Battery Power"
-        let profile = source == .thisMac ? profiles.first { $0.source == used } : nil
+        let profile = source == .thisMac ? settings.profiles.first { $0.source == used } : nil
         return Advice.suggestions(for: night, profile: profile)
     }
 
     /// The current power source won't let the Mac sleep by itself.
     var neverSleepsByItself: Bool {
-        sleepDisabled || profiles.first { $0.source == powerSource }?.value("sleep") == "0"
+        settings.sleepDisabled || settings.profiles.first { $0.source == powerSource }?.value("sleep") == "0"
+    }
+
+    var pendingChanges: [SettingChange] {
+        pending.compactMap { id, value in
+            guard let now = settings.value(id), now != value else { return nil }
+            return SettingChange(id, from: now, to: value)
+        }
+        .sorted { ($0.id.key, $0.id.scope.rawValue) < ($1.id.key, $1.id.scope.rawValue) }
+    }
+
+    var undoChanges: [SettingChange] { ledger.undoChanges(from: settings) }
+
+    func want(_ id: SettingID, _ value: String) {
+        pending[id] = value == settings.value(id) ? nil : value
+    }
+
+    /// Goes straight to the review sheet with these changes and no others.
+    func review(_ changes: [SettingChange]) {
+        pending = Dictionary(uniqueKeysWithValues: changes.map { ($0.id, $0.to) })
+        isReviewing = true
+    }
+
+    /// Returns the changes macOS didn't keep, or nil if the user cancelled.
+    func apply(_ changes: [SettingChange]) async throws -> [SettingChange]? {
+        defer { refreshStatus() }
+        let failed = try await SettingsChanger.apply(changes)
+        if failed != nil { pending = [:] }
+        return failed
+    }
+
+    func toggleSmartPowerNap() {
+        let wantOff = !smartPowerNapOff
+        do {
+            guard try SettingsChanger.runAsAdministrator(
+                wantOff ? SmartPowerNap.turnOffCommand : SmartPowerNap.restoreCommand,
+                prompt: "Night Ledger wants to change Smart Power Nap.") else { return }
+            refreshStatus()
+            smartNapMessage = smartPowerNapOff == wantOff
+                ? "Smart Power Nap will change when you restart the Mac." : "macOS didn't keep the Smart Power Nap change."
+        } catch {
+            smartNapMessage = error.localizedDescription
+        }
     }
 
     func refresh() {
@@ -139,6 +192,13 @@ final class AppModel {
 
     func refreshStatus() {
         powerSource = MacReader.currentPowerSource()
+        smartPowerNapOff = SmartPowerNap.isTurnedOff(FileManager.default.contents(atPath: SmartPowerNap.file))
+        do {
+            ledger = try SettingsChanger.readLedger()
+            ledgerError = nil
+        } catch {
+            ledgerError = error.localizedDescription
+        }
         do {
             blockers = try MacReader.blockers()
             blockersError = nil
@@ -149,20 +209,34 @@ final class AppModel {
         Task {
             let result = await Task.detached {
                 Result {
-                    (SettingsParser.parseProfiles(try MacReader.pmset(["-g", "custom"])),
-                     SettingsParser.sleepDisabled(in: try MacReader.pmset(["-g"])),
+                    (try SettingsChanger.snapshot(),
                      SettingsParser.parseSchedule(try MacReader.pmset(["-g", "sched"])))
                 }
             }.value
             switch result {
-            case .success(let (profiles, disabled, schedule)):
-                self.profiles = profiles
-                self.sleepDisabled = disabled
+            case .success(let (settings, schedule)):
+                self.settings = settings
                 self.schedule = schedule
                 settingsError = nil
+                #if SCREENSHOTS
+                openTestReview()
+                #endif
             case .failure(let error):
                 settingsError = error.localizedDescription
             }
         }
     }
+
+    #if SCREENSHOTS
+    /// Build machines only: opens the review sheet with two real changes.
+    private var didOpenTestReview = false
+    private func openTestReview() {
+        guard UserDefaults.standard.bool(forKey: "testReview"), !didOpenTestReview,
+              let scope = settings.profiles.first.flatMap({ SettingScope(rawValue: $0.source) }) else { return }
+        didOpenTestReview = true
+        want(SettingID(scope, "sleep"), "45")
+        want(SettingID(scope, "displaysleep"), "15")
+        isReviewing = true
+    }
+    #endif
 }

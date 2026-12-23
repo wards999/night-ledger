@@ -40,6 +40,7 @@ struct MainView: View {
             Button("Refresh", systemImage: "arrow.clockwise") { model.refresh() }
                 .help("Read this Mac again")
         }
+        .sheet(isPresented: $model.isReviewing) { ReviewSheet(model: model) }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.plainText, .log, .text]) { result in
             switch result {
             case .success(let url): open(url)
@@ -102,63 +103,6 @@ struct AwakeView: View {
                 .padding(.vertical, 4)
             }
         }
-    }
-}
-
-struct SettingsView: View {
-    let model: AppModel
-
-    /// Every setting on any power source: familiar ones first, then the rest.
-    private var keys: [String] {
-        Set(model.profiles.flatMap { $0.settings.map(\.key) }).sorted {
-            let known = (SettingInfo.isKnown($0), SettingInfo.isKnown($1))
-            if known.0 != known.1 { return known.0 }
-            return SettingInfo.describe($0).name.localizedCompare(SettingInfo.describe($1).name) == .orderedAscending
-        }
-    }
-    private var profiles: [PowerProfile] { model.profiles.sorted { $0.source < $1.source } }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let error = model.settingsError {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                }
-                if model.sleepDisabled {
-                    Label("Sleep is switched off completely on this Mac.", systemImage: "exclamationmark.triangle")
-                }
-                Text("These are the settings macOS reports. This version only shows them.")
-                    .foregroundStyle(.secondary)
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 28, verticalSpacing: 12) {
-                    GridRow {
-                        Text("Setting")
-                        ForEach(profiles) { profile in
-                            Text(profile.source == model.powerSource ? "\(profile.source) (in use)" : profile.source)
-                        }
-                    }
-                    .font(.headline)
-                    Divider()
-                    ForEach(keys, id: \.self) { key in
-                        let info = SettingInfo.describe(key)
-                        GridRow {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(info.name)
-                                Text(info.help).font(.caption).foregroundStyle(.secondary)
-                            }
-                            .help(key)
-                            ForEach(profiles) { profile in
-                                Text(profile.settings.first { $0.key == key }.map(SettingInfo.display) ?? "Not reported")
-                                    .textSelection(.enabled)
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .navigationTitle("Settings")
-        .onAppear { model.refreshStatus() }
     }
 }
 

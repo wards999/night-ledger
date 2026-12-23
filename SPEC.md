@@ -73,9 +73,9 @@ The main evidence is Apple's own source: PowerManagement-1846.0.25.0.1 (`pmset` 
 | Wake on power source change | `acwake` | [Source] Documented; may be absent on your Mac. |
 | Stay awake for remote users | `ttyskeepawake` | [Source] Documented. |
 | Wake for nearby devices | `proximitywake` | [Source] Documented, "on supported systems". |
-| Hibernation and standby | `hibernatemode`, `standby*` | [Source] Documented with a caution. Show, do not edit, at first. |
+| Hibernation and standby | `hibernatemode`, `standby*` | [Source] Documented with a caution. `standby` and `hibernatemode` are editable under Advanced, with warnings; the delays are shown only. |
 | Stay awake for networking | `networkoversleep` | [Source] Apple says changing it is unsupported. Show only. |
-| Never sleep | `disablesleep` | [Source] In the code, not in the man page. Risky with the lid closed. |
+| Never sleep | `disablesleep` | [Source] In the code, not in the man page. Risky with the lid closed, so it is under Advanced with a warning. |
 
 **Smart Power Nap (the hourly wakes)**
 - [Source] It is a separate system feature called `CoreSmartPowerNap`, switched on in Apple's published feature-flag file. There is no `pmset` key for it. Its state-changing calls are reserved for Apple's testing tools.
@@ -96,7 +96,8 @@ The main evidence is Apple's own source: PowerManagement-1846.0.25.0.1 (`pmset` 
 ### Matching Sleep Aid
 - **First:** history timeline, wake reasons, sleep blockers, scheduled events, settings on both power sources, menu bar item.
 - **Then:** changing the documented settings above, per-source warnings, restore.
-- **Later, each needing a Mac test:** Wi-Fi/Bluetooth off during sleep, pausing Music, sleep and wake scripts, Smart Power Nap, launch at login, process CPU use.
+- **Added in 0.3 as experimental, at the owner's request, still needing a test on a real Mac:** Wi-Fi/Bluetooth off during sleep, Smart Power Nap.
+- **Later, each needing a Mac test:** pausing Music, sleep and wake scripts, launch at login, process CPU use.
 - **Buttons to System Settings only:** notification wakes, Apple Watch unlock, Siri, Location Services. No supported way to change these was found.
 
 ### Matching Lid Close Drain Detective
@@ -176,9 +177,9 @@ Native Swift and SwiftUI, in two parts:
 
 1. **Read-only.** History with wake reasons, sleep blockers now, settings for both power sources, menu bar item. Wake list with categories, filter and search, plus opening saved logs and an example log. Unit tests for the log and settings parsers.
 2. **Reports.** Night cards with battery loss and drain rating, settings to check, repeat offenders, long-term history, text and Markdown export.
-3. **Changes.** Documented settings only, with preview, undo and re-check.
+3. **Changes.** Documented settings with preview, undo and re-check, plus experimental Wi-Fi, Bluetooth and Smart Power Nap switches.
 4. **Alerts,** launch at login and before/after checks.
-5. **Optional extras,** each tested first: Wi-Fi/Bluetooth, scripts, Smart Power Nap, profiles, Shortcuts.
+5. **Optional extras,** each tested first: Pausing Music, scripts, profiles, Shortcuts.
 
 **Milestone 1 is done when**
 - parser tests pass on an Apple Silicon Mac, covering Apple Silicon samples, unknown lines, missing charge values and cut-off output;
@@ -196,7 +197,7 @@ Test samples will be labelled as real (from your Mac, with names removed) or mad
 | An update changes the log format | Keep unknown lines, show a "some lines not understood" notice, add samples as tests. |
 | Published source differs from your macOS | Check against your Mac's real output before trusting it. |
 | Home-made signing blocks notifications or login start | Small tests before milestone 4. |
-| A settings change causes data loss or overheating | Leave out hibernation and "never sleep" editing at first. |
+| A settings change causes data loss or overheating | Hibernation and "never sleep" are under Advanced, warn before changing, and can be undone. |
 | Every fix needs a round trip to your Mac | Keep milestones small; test the parsers separately. |
 
 **Still unknown:** your Mac model, its exact macOS version, and whether anyone else will use the app.

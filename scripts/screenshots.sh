@@ -21,6 +21,9 @@ hdiutil detach "/Volumes/Night Ledger" -force
 shoot plain-launch
 # Longer than the app's own 15-second limit, so there is always an answer to see.
 WAIT=25 shoot update-check --args -example YES -checkUpdates YES
+shoot advanced --args -example YES -section settings -advanced YES
+shoot review --args -section settings -testReview YES
+shoot password --args -section settings -testReview YES -testApply YES
 for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done
