@@ -35,6 +35,12 @@ fi
 echo "UPDATE CHECK: opened $(date -u +%T)"
 open -n --stderr "$PWD/shots/update-check.log" "build/Sleep Manager.app" --args -example YES -checkUpdates YES
 answer="Message on screen: true"
+sleep 8
+if ! grep -Eqs "$answer" shots/update-check.log; then
+  # Show what the app is waiting for.
+  sample SleepManager 2 -file shots/update-check-sample.txt > /dev/null || true
+  sed -n '/Call graph/,/^$/p' shots/update-check-sample.txt | head -70 | cut -c1-170 | sed 's/^/WAITING: /'
+fi
 for _ in $(seq 60); do grep -Eqs "$answer" shots/update-check.log && break; sleep 1; done
 sleep 2; screencapture -x shots/update-check.png || true
 sed 's/^/UPDATE CHECK: /' shots/update-check.log
