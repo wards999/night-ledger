@@ -11,35 +11,51 @@ concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  # Apple Silicon is what the app is for. Those machines are sometimes unavailable,
+  # so everything else runs on Intel ones and can finish without them.
+  apple-silicon:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Test
         run: swift test
-  app:
-    runs-on: macos-26
+      - name: Build and launch
+        run: |
+          bash scripts/build-app.sh
+          bash scripts/screenshots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-apple-silicon
+          path: shots
+  test:
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Build app
+      - name: Test
+        run: swift test
+  app:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Apple Silicon app
         run: bash scripts/build-app.sh
-      - name: Screenshots
-        run: |
-          mkdir -p shots
-          for section in history awake settings scheduled; do
-            open -n "build/Night Ledger.app" --args --example --section $section
-            sleep 8
-            pgrep -x NightLedger
-            screencapture -x "shots/$section.png" || echo "no screenshot for $section"
-            pkill -x NightLedger
-            sleep 1
-          done
       - uses: actions/upload-artifact@v4
         with:
           name: NightLedger
           path: build/NightLedger.zip
+  screenshots:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and launch
+        run: |
+          ARCH=x86_64 bash scripts/build-app.sh
+          bash scripts/screenshots.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

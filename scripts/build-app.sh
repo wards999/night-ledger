@@ -1,11 +1,11 @@
 #!/bin/bash
 # Builds build/Night Ledger.app and a zip of it.
-# Apple Silicon only.
+# The app is for Apple Silicon. ARCH=x86_64 exists only so Intel build machines can take screenshots.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version="0.1.0"
-flags=(-c release --arch arm64)
+flags=(-c release --arch "${ARCH:-arm64}")
 swift build "${flags[@]}"
 binary="$(swift build "${flags[@]}" --show-bin-path)/NightLedger"
 
