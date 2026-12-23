@@ -1,4 +1,4 @@
-# Night Ledger (working title): spec, stage 1
+# Sleep Manager (called Night Ledger up to 0.4): spec, stage 1
 
 A Mac app that shows why your Mac woke, what is keeping it awake, and what it cost in battery, and later changes sleep settings with undo.
 Written 23 December 2026, before any app code. See the README for current status.
@@ -12,7 +12,7 @@ Written 23 December 2026, before any app code. See the README for current status
 
 Both tools can only change the settings macOS offers, so ours would not have more *control*. It can do more in explaining, reporting, alerting and undoing.
 
-| | Sleep Aid 1.5 | Lid Close Drain Detective 1.0.2 | Night Ledger |
+| | Sleep Aid 1.5 | Lid Close Drain Detective 1.0.2 | Sleep Manager |
 |---|---|---|---|
 | Last release | 8 April 2025 | 14 December 2026 | not built |
 | Listed macOS support | 10.13 to 15 | 14 and later | 26 and 27 |
@@ -150,7 +150,7 @@ Native Swift and SwiftUI, in two parts:
 - **SleepCore:** parsers, wake rules, night grouping, battery maths. Plain Swift, no Mac-only frameworks. All unit tests live here.
 - **App:** menu bar item, main window, and thin readers that run `pmset` and call IOKit.
 
-**Privacy:** everything stays on the Mac. No analytics. The only network use is Check for Updates, which asks GitHub for the release list when the user chooses it and sends nothing about the Mac's sleep. It never downloads or installs anything. Logs name your apps and processes, so exports are previewed first.
+**Privacy:** everything stays on the Mac. No analytics. The only network use is Check for Updates, which asks GitHub for the release list when the user chooses it and sends nothing about the Mac's sleep. Update Now then downloads the new version from GitHub, checks its SHA-256 fingerprint and replaces the app, as Vault and Glance do. Nothing happens unless asked. Logs name your apps and processes, so exports are previewed first.
 
 **Resource use:** read on launch, on wake and when a window opens. No constant polling.
 

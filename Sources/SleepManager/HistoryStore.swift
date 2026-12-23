@@ -1,9 +1,9 @@
 import Foundation
 import SleepCore
 
-/// This Mac's saved sleep history: ~/Library/Application Support/Night Ledger/history.json
+/// This Mac's saved sleep history: ~/Library/Application Support/Sleep Manager/history.json
 enum HistoryStore {
-    static let folder = URL.applicationSupportDirectory.appending(path: "Night Ledger", directoryHint: .isDirectory)
+    static let folder = Archive.folder(in: .applicationSupportDirectory)
     static let file = folder.appending(path: "history.json")
 
     /// Two refreshes close together must not write over each other.

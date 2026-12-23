@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import SleepCore
 
@@ -84,5 +85,12 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(Blocker.effect(of: "PreventUserIdleSystemSleep"), .system)
         XCTAssertEqual(Blocker.effect(of: "PreventUserIdleDisplaySleep"), .display)
         XCTAssertNil(Blocker(id: 0, process: "WindowServer", pid: 1, type: "UserIsActive", reason: "", since: nil))
+    }
+
+    func testEverySettingHasARealIcon() {
+        for (key, info) in SettingInfo.known {
+            XCTAssertNotNil(NSImage(systemSymbolName: info.icon, accessibilityDescription: nil), "\(key): \(info.icon)")
+        }
+        XCTAssertNotNil(NSImage(systemSymbolName: SettingInfo.describe("new").icon, accessibilityDescription: nil))
     }
 }

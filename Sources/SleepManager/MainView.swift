@@ -140,7 +140,7 @@ struct ScheduleView: View {
             Button("Cancel Schedule", role: .destructive) { model.cancelWakes(item.command, gone: item.gone) }
             Button("Keep", role: .cancel) {}
         } message: { _ in
-            Text("Night Ledger can't undo this. An alarm or reminder that relies on it may not wake the Mac. macOS and apps can book new events later.")
+            Text("Sleep Manager can't undo this. An alarm or reminder that relies on it may not wake the Mac. macOS and apps can book new events later.")
         }
     }
 

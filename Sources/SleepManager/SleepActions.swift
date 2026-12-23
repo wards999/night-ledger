@@ -4,7 +4,7 @@ import Observation
 import SleepCore
 
 /// Wi-Fi, Bluetooth and external drives off during sleep. All are off unless chosen, and work
-/// only while Night Ledger is running.
+/// only while Sleep Manager is running.
 @MainActor @Observable
 final class SleepActions {
     var wifiOff = UserDefaults.standard.bool(forKey: "wifiOffInSleep") {

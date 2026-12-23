@@ -27,30 +27,57 @@ public struct AppVersion: Comparable, Sendable, CustomStringConvertible {
     public static func == (a: AppVersion, b: AppVersion) -> Bool { !(a < b) && !(b < a) }
 }
 
+public struct AvailableUpdate: Equatable, Sendable {
+    public let version: String
+    public let isTest: Bool
+    public let url: URL
+    /// 64 lowercase hex digits, worked out by GitHub when the file was uploaded.
+    public let sha256: String
+}
+
 public enum UpdateResult: Equatable, Sendable {
     case noReleases
     case upToDate
-    case available(version: String, isTest: Bool)
+    case available(AvailableUpdate)
 }
 
 public enum Updates {
     /// The full list, because GitHub's "latest" address leaves out test releases.
     public static let feed = URL(string: "https://api.github.com/repos/wards999/night-ledger/releases?per_page=20")!
-    /// Always this page. Addresses in GitHub's reply are never opened.
     public static let page = URL(string: "https://github.com/wards999/night-ledger/releases")!
+    /// Files are only ever downloaded from addresses that start like this.
+    public static let downloads = "https://github.com/wards999/"
+
+    /// The file each release must hold. scripts/build-app.sh names it.
+    static func fileName(_ version: String) -> String { "SleepManager-\(version).dmg" }
 
     private struct Release: Decodable {
+        struct Asset: Decodable {
+            let name: String
+            let browser_download_url: String
+            let digest: String?
+        }
         let tag_name: String
         let draft: Bool
         let prerelease: Bool
+        let assets: [Asset]
     }
 
-    public static func evaluate(_ reply: Data, current: AppVersion) throws -> UpdateResult {
+    /// The newest release with a file that can be checked. Releases without one are never offered.
+    public static func evaluate(_ reply: Data, current: AppVersion, downloads: String = Updates.downloads) throws -> UpdateResult {
         let releases = try JSONDecoder().decode([Release].self, from: reply)
             .filter { !$0.draft }
-            .compactMap { release in AppVersion(release.tag_name).map { (version: $0, isTest: release.prerelease) } }
-        guard let newest = releases.max(by: { $0.version < $1.version }) else { return .noReleases }
-        return newest.version > current
-            ? .available(version: newest.version.description, isTest: newest.isTest) : .upToDate
+            .compactMap { release in AppVersion(release.tag_name).map { (version: $0, release: release) } }
+        guard !releases.isEmpty else { return .noReleases }
+        let updates = releases.filter { $0.version > current }.sorted { $0.version > $1.version }
+        for (version, release) in updates {
+            let name = version.description
+            guard let file = release.assets.first(where: { $0.name == fileName(name) }),
+                  file.browser_download_url.hasPrefix(downloads), let url = URL(string: file.browser_download_url),
+                  let digest = file.digest?.lowercased(), digest.wholeMatch(of: #/sha256:[0-9a-f]{64}/#) != nil else { continue }
+            return .available(AvailableUpdate(version: name, isTest: release.prerelease, url: url,
+                                              sha256: String(digest.dropFirst("sha256:".count))))
+        }
+        return .upToDate
     }
 }

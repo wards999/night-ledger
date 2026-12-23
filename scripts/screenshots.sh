@@ -6,19 +6,30 @@ cd "$(dirname "$0")/.."
 mkdir -p shots
 shoot() {
   local name="$1"; shift
-  open -n "build/Night Ledger.app" "$@"
+  open -n "build/Sleep Manager.app" "$@"
   sleep "${WAIT:-8}"
-  pgrep -x NightLedger
+  pgrep -x SleepManager
   screencapture -x "shots/$name.png" || echo "no screenshot for $name"
-  pkill -x NightLedger
+  pkill -x SleepManager
   sleep 1
 }
-open build/NightLedger-*.dmg
+open build/SleepManager-*.dmg
 sleep 6
 screencapture -x shots/disk-image.png || echo "no screenshot for disk-image"
-hdiutil detach "/Volumes/Night Ledger" -force
+hdiutil detach "/Volumes/Sleep Manager" -force
 
+# The app was called Night Ledger up to 0.4: its saved files must move to the new name.
+support="$HOME/Library/Application Support"
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  mkdir -p "$support/Night Ledger"
+  echo '{}' > "$support/Night Ledger/kept.json"
+fi
 shoot plain-launch
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  [ -f "$support/Sleep Manager/kept.json" ]
+  [ ! -e "$support/Night Ledger" ]
+  echo "FILES MOVED: $(ls "$support/Sleep Manager" | tr '\n' ' ')"
+fi
 # Longer than the app's own 15-second limit, so there is always an answer to see.
 WAIT=25 shoot update-check --args -example YES -checkUpdates YES
 shoot advanced --args -example YES -section settings -advanced YES
@@ -26,11 +37,11 @@ shoot review --args -section settings -testReview YES
 
 # Throwaway build machines only: make a real change from inside the app.
 if [ "${GITHUB_ACTIONS:-}" = true ]; then
-  open -n "build/Night Ledger.app" --args -section settings -testReview YES -testApply YES
+  open -n "build/Sleep Manager.app" --args -section settings -testReview YES -testApply YES
   sleep 20
   screencapture -x shots/password.png || true
   echo "PROMPT process: $(pgrep -l SecurityAgent || echo none)"
-  pkill -x NightLedger; pkill -x SecurityAgent || true
+  pkill -x SleepManager; pkill -x SecurityAgent || true
   sleep 2
 
   # Nobody can type a password here, so let this machine approve administrator requests.
@@ -44,6 +55,47 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   sudo pmset schedule wake "03/01/30 03:00:00" "Example alarm"
   sudo pmset repeat wakeorpoweron MTWRF 07:00:00
 fi
+# A whole update, from a release list on this machine. update/ is made before the app is built.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  installed="/Applications/Sleep Manager.app"
+  version() { plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist"; }
+  offer() { # fingerprint
+    printf '[{"tag_name":"v99.0.0","draft":false,"prerelease":false,"assets":[{"name":"SleepManager-99.0.0.dmg","browser_download_url":"file://%s/update/SleepManager-99.0.0.dmg","digest":"sha256:%s"}]}]' "$PWD" "$1" > update/feed.json
+  }
+  ditto "build/Sleep Manager.app" "$installed"
+  before="$(version)"
+
+  offer "$(shasum -a 256 update/SleepManager-99.0.0.dmg | cut -d' ' -f1)"
+  open -n "$installed" --args -example YES -section settings -checkUpdates YES -updateFeed "file://$PWD/update/feed.json"
+  sleep 12; screencapture -x shots/update-offered.png || true
+  pkill -x SleepManager; sleep 1
+
+  # A file that doesn't match its fingerprint must change nothing.
+  offer "$(printf '0%.0s' {1..64})"
+  open -n "$installed" --args -example YES -checkUpdates YES -testInstall YES -updateFeed "file://$PWD/update/feed.json"
+  sleep 12; screencapture -x shots/update-refused.png || true
+  pkill -x SleepManager; sleep 1
+  [ "$(version)" = "$before" ]
+  echo "BAD UPDATE REFUSED: still $(version)"
+
+  offer "$(shasum -a 256 update/SleepManager-99.0.0.dmg | cut -d' ' -f1)"
+  open -n "$installed" --args -example YES -testInstall YES -checkUpdates YES -updateFeed "file://$PWD/update/feed.json"
+  until first="$(pgrep -x SleepManager)"; do sleep 0.1; done
+  for _ in $(seq 30); do
+    now="$(pgrep -x SleepManager || true)"
+    [ "$(version 2>/dev/null)" = 99.0.0 ] && [ -n "$now" ] && [ "$now" != "$first" ] && break
+    sleep 1
+  done
+  screencapture -x shots/updated.png || true
+  [ "$(version)" = 99.0.0 ]
+  [ -n "$now" ]
+  [ "$now" != "$first" ]
+  codesign --verify --deep --strict "$installed"
+  [ -z "$(ls -A /Applications | grep '^\.SleepManager' || true)" ]
+  echo "UPDATED: $before to $(version), reopened by itself, nothing left behind"
+  pkill -x SleepManager; sleep 1
+fi
+
 for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done

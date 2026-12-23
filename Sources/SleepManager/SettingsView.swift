@@ -41,6 +41,7 @@ struct SettingsView: View {
                     }
                     .font(.body)
                     SystemSettingsLinks()
+                    updates
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -65,7 +66,7 @@ struct SettingsView: View {
     }
 
     private func grid(_ keys: [String], editable: Bool) -> some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 12) {
+        Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 12) {
             GridRow {
                 Text("Setting").frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(profiles) { profile in
@@ -94,9 +95,25 @@ struct SettingsView: View {
     }
 
     private var neverSleepRow: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack {
             SettingName(key: EditableSettings.sleepDisabledKey).frame(maxWidth: .infinity, alignment: .leading)
             SettingControl(model: model, id: SettingID(.wholeMac, EditableSettings.sleepDisabledKey))
+        }
+    }
+
+    private var updates: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Updates").font(.headline)
+            HStack(spacing: 10) {
+                SettingIcon("arrow.down", .blue)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sleep Manager \(UpdateChecker.currentVersion)")
+                    Text("Asks GitHub only when you choose this, then offers to install a newer version.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Check for Updates…") { UpdateChecker.check() }
+            }
         }
     }
 
@@ -110,8 +127,8 @@ struct SettingsView: View {
                 Button("Review Changes…") { model.isReviewing = true }.buttonStyle(.borderedProminent)
             } else {
                 let undo = model.undoChanges
-                Text(undo.isEmpty ? "Night Ledger hasn't changed anything on this Mac."
-                     : undo.count == 1 ? "1 setting changed by Night Ledger" : "\(undo.count) settings changed by Night Ledger")
+                Text(undo.isEmpty ? "Sleep Manager hasn't changed anything on this Mac."
+                     : undo.count == 1 ? "1 setting changed by Sleep Manager" : "\(undo.count) settings changed by Sleep Manager")
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Undo All…") { model.review(undo) }.disabled(undo.isEmpty)
@@ -136,11 +153,50 @@ private struct SettingName: View {
 
     var body: some View {
         let info = SettingInfo.describe(key)
-        VStack(alignment: .leading, spacing: 2) {
-            Text(info.name)
-            Text(info.help).font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 10) {
+            SettingIcon(info.icon, .setting(key))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(info.name)
+                Text(info.help).font(.caption).foregroundStyle(.secondary)
+            }
         }
         .help(key)
+    }
+}
+
+/// A white symbol on a coloured tile, as in System Settings.
+private struct SettingIcon: View {
+    private let image: Image
+    private let colour: Color
+
+    init(_ symbol: String, _ colour: Color) { self.init(Image(systemName: symbol), colour) }
+
+    init(_ image: Image, _ colour: Color) {
+        self.image = image
+        self.colour = colour
+    }
+
+    var body: some View {
+        image.renderingMode(.template).resizable().scaledToFit()
+            .fontWeight(.medium)
+            .foregroundStyle(.white)
+            .frame(width: 15, height: 15)
+            .frame(width: 26, height: 26)
+            .background(colour.gradient, in: .rect(cornerRadius: 6))
+            .accessibilityHidden(true)
+    }
+}
+
+private extension Color {
+    /// One colour per kind of setting: sleep, screen, network, power, storage.
+    static func setting(_ key: String) -> Color {
+        switch key {
+        case "sleep", "standby", "standbydelayhigh", "standbydelaylow", "powernap", "lidwake": .indigo
+        case "displaysleep", "lessbright", "halfdim", "disablesleep": .orange
+        case "womp", "tcpkeepalive", "networkoversleep", "proximitywake": .blue
+        case "acwake", "autorestart", "lowpowermode", "powermode", "highstandbythreshold": .green
+        default: .gray
+        }
     }
 }
 
@@ -199,25 +255,25 @@ private struct WhileAsleepView: View {
         @Bindable var actions = model.sleepActions
         VStack(alignment: .leading, spacing: 10) {
             Text("While asleep (experimental)").font(.headline)
-            row("Turn Wi-Fi off during sleep",
+            row(SettingIcon("wifi", .blue), "Turn Wi-Fi off during sleep",
                 actions.hasWifi ? "Stops network wakes. Find My and wake over Wi-Fi won't work while asleep." : "No Wi-Fi was found on this Mac.") {
                 Toggle("Turn Wi-Fi off during sleep", isOn: $actions.wifiOff).disabled(!actions.hasWifi)
             }
-            row("Turn Bluetooth off during sleep",
+            row(SettingIcon(Image(nsImage: NSImage(named: NSImage.bluetoothTemplateName) ?? NSImage()), .blue), "Turn Bluetooth off during sleep",
                 actions.hasBluetooth
                     ? "Stops headphones and other devices waking the Mac. A Bluetooth keyboard or mouse can't wake it either, so use the lid or power button."
                     : "This version of macOS doesn't offer a way to do this.") {
                 Toggle("Turn Bluetooth off during sleep", isOn: $actions.bluetoothOff).disabled(!actions.hasBluetooth)
             }
-            row("Disconnect external drives during sleep",
+            row(SettingIcon("externaldrive.fill", .gray), "Disconnect external drives during sleep",
                 "Unmounts them before sleep and reconnects them after. A drive that is in use is left alone.") {
                 Toggle("Disconnect external drives during sleep", isOn: $actions.drivesOff)
             }
-            row("Smart Power Nap",
+            row(SettingIcon("powersleep", .indigo), "Smart Power Nap",
                 "Can wake the Mac about once an hour. The off switch is unofficial, needs a restart, and a macOS update may undo it.") {
                 Button(model.smartPowerNapOff ? "Restore…" : "Turn Off…") { model.isChangingSmartNap = true }
             }
-            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. This only works while Night Ledger is running.")
+            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. This only works while Sleep Manager is running.")
                 .font(.caption).foregroundStyle(.secondary)
             if let problem = actions.problem ?? model.smartNapMessage {
                 Label(problem, systemImage: "info.circle")
@@ -233,14 +289,15 @@ private struct WhileAsleepView: View {
         }
     }
 
-    private func row(_ title: String, _ help: String, @ViewBuilder control: () -> some View) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 24) {
+    private func row(_ icon: SettingIcon, _ title: String, _ help: String, @ViewBuilder control: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            icon
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 Text(help).font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            control().toggleStyle(.switch).labelsHidden().frame(width: 130, alignment: .leading)
+            control().toggleStyle(.switch).labelsHidden().frame(width: 130, alignment: .leading).padding(.leading, 14)
         }
     }
 }
@@ -248,11 +305,11 @@ private struct WhileAsleepView: View {
 /// Things macOS lets only the user change.
 private struct SystemSettingsLinks: View {
     private static let links = [
-        ("Battery", "com.apple.Battery-Settings.extension"),
-        ("Notifications", "com.apple.Notifications-Settings.extension"),
-        ("Siri", "com.apple.Siri-Settings.extension"),
-        ("Location Services", "com.apple.settings.PrivacySecurity.extension?Privacy_LocationServices"),
-        ("Login Items", "com.apple.LoginItems-Settings.extension"),
+        ("Battery", "battery.100percent", "com.apple.Battery-Settings.extension"),
+        ("Notifications", "bell.badge", "com.apple.Notifications-Settings.extension"),
+        ("Siri", "mic", "com.apple.Siri-Settings.extension"),
+        ("Location Services", "location", "com.apple.settings.PrivacySecurity.extension?Privacy_LocationServices"),
+        ("Login Items", "list.bullet", "com.apple.LoginItems-Settings.extension"),
     ]
 
     var body: some View {
@@ -260,8 +317,8 @@ private struct SystemSettingsLinks: View {
             Text("Only in System Settings").font(.headline)
             Text("macOS doesn't let apps switch these. They can also affect sleep.").foregroundStyle(.secondary)
             HStack {
-                ForEach(Self.links, id: \.0) { name, address in
-                    Button(name) {
+                ForEach(Self.links, id: \.0) { name, icon, address in
+                    Button(name, systemImage: icon) {
                         if let url = URL(string: "x-apple.systempreferences:" + address) { NSWorkspace.shared.open(url) }
                     }
                 }
@@ -298,7 +355,7 @@ struct ReviewSheet: View {
                             }
                             // Only before the change: afterwards the ledger already holds the new value.
                             if !isWorking, !isDone, let item = model.ledger.undoable.first(where: { $0.id == change.id }), item.lastSet != change.from {
-                                Label("Something else has changed this since Night Ledger set it to \(display(change, item.lastSet)).",
+                                Label("Something else has changed this since Sleep Manager set it to \(display(change, item.lastSet)).",
                                       systemImage: "info.circle").font(.callout)
                             }
                         }

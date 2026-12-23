@@ -7,12 +7,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct NightLedgerApp: App {
+struct SleepManagerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
 
     var body: some Scene {
-        Window("Night Ledger", id: "main") {
+        Window("Sleep Manager", id: "main") {
             MainView(model: model)
         }
         .defaultSize(width: 1080, height: 680)
@@ -26,7 +26,7 @@ struct NightLedgerApp: App {
             }
         }
 
-        MenuBarExtra("Night Ledger", systemImage: "moon.zzz") {
+        MenuBarExtra("Sleep Manager", systemImage: "moon.zzz") {
             MenuContent(model: model)
         }
     }
@@ -60,13 +60,13 @@ private struct MenuContent: View {
             Text(NightText.wakes(night.backgroundWakes.count))
         }
         Divider()
-        Button("Open Night Ledger") {
+        Button("Open Sleep Manager") {
             openWindow(id: "main")
             NSApp.activate()
         }
         Button("Check Again") { model.refresh() }
         Button("Check for Updates…") { UpdateChecker.check() }
         Divider()
-        Button("Quit Night Ledger") { NSApp.terminate(nil) }
+        Button("Quit Sleep Manager") { NSApp.terminate(nil) }
     }
 }

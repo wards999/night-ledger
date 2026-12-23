@@ -96,35 +96,37 @@ public struct ScheduledEvent: Identifiable, Equatable, Sendable {
 
 public enum SettingInfo {
     public struct Description: Equatable, Sendable {
+        /// An SF Symbols name.
+        public let icon: String
         public let name: String
         public let help: String
     }
 
-    private static let known: [String: Description] = [
-        "displaysleep": .init(name: "Turn display off after", help: "How long the Mac sits idle before the screen turns off."),
-        "sleep": .init(name: "Sleep after", help: "How long the Mac sits idle before it sleeps. Never means it won't sleep by itself."),
-        "disksleep": .init(name: "Rest hard disks after", help: "Only matters for spinning hard disks."),
-        "womp": .init(name: "Wake for network access", help: "Lets other devices wake this Mac over the network."),
-        "powernap": .init(name: "Power Nap", help: "Background updates during sleep. Apple only offers this switch on Intel Macs."),
-        "tcpkeepalive": .init(name: "Keep connections alive in sleep", help: "Used by Find My and notifications."),
-        "acwake": .init(name: "Wake when the charger changes", help: "Wakes the Mac when power is connected or removed."),
-        "lidwake": .init(name: "Wake when the lid opens", help: "Wakes a laptop when you open it."),
-        "ttyskeepawake": .init(name: "Stay awake for remote users", help: "Stops idle sleep while a remote login is in use."),
-        "proximitywake": .init(name: "Wake for nearby devices", help: "Lets your other Apple devices nearby wake this Mac."),
-        "standby": .init(name: "Deep sleep (standby)", help: "Saves memory to disk after a long sleep to use less power."),
-        "standbydelayhigh": .init(name: "Deep sleep delay, battery high", help: "Seconds asleep before deep sleep, when the battery is well charged."),
-        "standbydelaylow": .init(name: "Deep sleep delay, battery low", help: "Seconds asleep before deep sleep, when the battery is low."),
-        "highstandbythreshold": .init(name: "Battery level counted as high", help: "The percentage that decides which deep sleep delay is used."),
-        "hibernatemode": .init(name: "Hibernation mode", help: "Where open work is kept during sleep. Memory and disk is safest on a laptop."),
-        "hibernatefile": .init(name: "Hibernation file", help: "Where memory is saved."),
-        "lessbright": .init(name: "Dim the screen slightly", help: "Lowers brightness on this power source."),
-        "halfdim": .init(name: "Dim before turning display off", help: "Shows a dimmed screen first."),
-        "autorestart": .init(name: "Restart after a power cut", help: "Starts the Mac again when power returns."),
-        "lowpowermode": .init(name: "Low Power Mode", help: "Uses less energy by slowing the Mac a little."),
-        "powermode": .init(name: "Energy mode", help: "Automatic, Low Power or High Power."),
-        "networkoversleep": .init(name: "Network services in sleep", help: "Apple says changing this isn't supported."),
-        "disablesleep": .init(name: "Never sleep at all", help: "Stops every kind of sleep, even with the lid closed."),
-        "Sleep On Power Button": .init(name: "Power button sleeps the Mac", help: "Whether pressing the power button starts sleep."),
+    static let known: [String: Description] = [
+        "displaysleep": .init(icon: "display", name: "Turn display off after", help: "How long the Mac sits idle before the screen turns off."),
+        "sleep": .init(icon: "moon.fill", name: "Sleep after", help: "How long the Mac sits idle before it sleeps. Never means it won't sleep by itself."),
+        "disksleep": .init(icon: "internaldrive.fill", name: "Rest hard disks after", help: "Only matters for spinning hard disks."),
+        "womp": .init(icon: "network", name: "Wake for network access", help: "Lets other devices wake this Mac over the network."),
+        "powernap": .init(icon: "powersleep", name: "Power Nap", help: "Background updates during sleep. Apple only offers this switch on Intel Macs."),
+        "tcpkeepalive": .init(icon: "link", name: "Keep connections alive in sleep", help: "Used by Find My and notifications."),
+        "acwake": .init(icon: "powerplug.fill", name: "Wake when the charger changes", help: "Wakes the Mac when power is connected or removed."),
+        "lidwake": .init(icon: "laptopcomputer", name: "Wake when the lid opens", help: "Wakes a laptop when you open it."),
+        "ttyskeepawake": .init(icon: "terminal.fill", name: "Stay awake for remote users", help: "Stops idle sleep while a remote login is in use."),
+        "proximitywake": .init(icon: "iphone.radiowaves.left.and.right", name: "Wake for nearby devices", help: "Lets your other Apple devices nearby wake this Mac."),
+        "standby": .init(icon: "bed.double.fill", name: "Deep sleep (standby)", help: "Saves memory to disk after a long sleep to use less power."),
+        "standbydelayhigh": .init(icon: "timer", name: "Deep sleep delay, battery high", help: "Seconds asleep before deep sleep, when the battery is well charged."),
+        "standbydelaylow": .init(icon: "timer", name: "Deep sleep delay, battery low", help: "Seconds asleep before deep sleep, when the battery is low."),
+        "highstandbythreshold": .init(icon: "battery.75percent", name: "Battery level counted as high", help: "The percentage that decides which deep sleep delay is used."),
+        "hibernatemode": .init(icon: "memorychip.fill", name: "Hibernation mode", help: "Where open work is kept during sleep. Memory and disk is safest on a laptop."),
+        "hibernatefile": .init(icon: "doc.fill", name: "Hibernation file", help: "Where memory is saved."),
+        "lessbright": .init(icon: "sun.min.fill", name: "Dim the screen slightly", help: "Lowers brightness on this power source."),
+        "halfdim": .init(icon: "sun.haze.fill", name: "Dim before turning display off", help: "Shows a dimmed screen first."),
+        "autorestart": .init(icon: "arrow.clockwise", name: "Restart after a power cut", help: "Starts the Mac again when power returns."),
+        "lowpowermode": .init(icon: "battery.25percent", name: "Low Power Mode", help: "Uses less energy by slowing the Mac a little."),
+        "powermode": .init(icon: "speedometer", name: "Energy mode", help: "Automatic, Low Power or High Power."),
+        "networkoversleep": .init(icon: "globe", name: "Network services in sleep", help: "Apple says changing this isn't supported."),
+        "disablesleep": .init(icon: "cup.and.saucer.fill", name: "Never sleep at all", help: "Stops every kind of sleep, even with the lid closed."),
+        "Sleep On Power Button": .init(icon: "power", name: "Power button sleeps the Mac", help: "Whether pressing the power button starts sleep."),
     ]
     private static let minutes: Set = ["displaysleep", "sleep", "disksleep"]
     private static let switches: Set = [
@@ -133,7 +135,7 @@ public enum SettingInfo {
     ]
 
     public static func describe(_ key: String) -> Description {
-        known[key] ?? Description(name: key, help: "This app doesn't know this setting, so it shows what macOS reports.")
+        known[key] ?? Description(icon: "gearshape.fill", name: key, help: "This app doesn't know this setting, so it shows what macOS reports.")
     }
 
     public static func isKnown(_ key: String) -> Bool { known[key] != nil }

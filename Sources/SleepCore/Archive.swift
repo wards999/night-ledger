@@ -3,6 +3,21 @@ import Foundation
 /// Keeps sleep history after macOS has dropped it. The original log lines are stored, not
 /// the conclusions, so better cause rules also improve old nights.
 public enum Archive {
+    /// Where the app keeps its files. It was called Night Ledger up to 0.4, so that folder is
+    /// renamed the first time. If that fails, the old folder stays in use and nothing is lost.
+    public static func folder(in base: URL) -> URL {
+        let new = base.appending(path: "Sleep Manager", directoryHint: .isDirectory)
+        let old = base.appending(path: "Night Ledger", directoryHint: .isDirectory)
+        let files = FileManager.default
+        guard !files.fileExists(atPath: new.path), files.fileExists(atPath: old.path) else { return new }
+        do {
+            try files.moveItem(at: old, to: new)
+            return new
+        } catch {
+            return old
+        }
+    }
+
     static let keptDomains: Set = ["Sleep", "Wake", "DarkWake", "Failure", "Wake Requests", "WakeDetails", "Start"]
 
     public static func worthKeeping(_ entries: [LogEntry]) -> [LogEntry] {
