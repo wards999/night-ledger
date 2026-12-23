@@ -60,6 +60,7 @@ final class AppModel {
     private(set) var ledger = ChangeLedger()
     private(set) var ledgerError: String?
     let sleepActions = SleepActions()
+    let loginItem = LoginItem()
     private(set) var scheduleMessage: String?
     private(set) var quitMessage: String?
     private(set) var smartPowerNapOff = false

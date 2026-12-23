@@ -31,6 +31,29 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   echo "FILES MOVED: $(ls "$support/Sleep Manager" | tr '\n' ' ')"
 fi
 
+# In the menu bar: no window or Dock icon at login or once the window is closed.
+kind() { lsappinfo info -only ApplicationType "$(lsappinfo find LSDisplayName="Sleep Manager" | head -1)"; }
+expect() { # what, wanted kind
+  local now; now="$(kind)"
+  echo "MENU BAR: $1: $now"
+  [[ "$now" == *"\"$2\""* ]]
+}
+open -n "build/Sleep Manager.app" --args -example YES -atLogin YES
+sleep 8; screencapture -x shots/menu-bar-login.png || true
+expect "started at login" UIElement
+first="$(pgrep -x SleepManager)"
+open "build/Sleep Manager.app"
+sleep 5; screencapture -x shots/menu-bar-reopened.png || true
+expect "opened again" Foreground
+[ "$(pgrep -x SleepManager)" = "$first" ]
+pkill -x SleepManager; sleep 1
+open -n "build/Sleep Manager.app" --args -example YES -testClose YES
+sleep 3; expect "opened by the user" Foreground
+sleep 7; screencapture -x shots/menu-bar-closed.png || true
+expect "window closed" UIElement
+pgrep -x SleepManager
+pkill -x SleepManager; sleep 1
+
 # Ask GitHub for real. There must always be an answer, even if it is an error.
 echo "UPDATE CHECK: opened $(date -u +%T)"
 open -n --stderr "$PWD/shots/update-check.log" "build/Sleep Manager.app" --args -example YES -checkUpdates YES
@@ -81,6 +104,13 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   }
   ditto "build/Sleep Manager.app" "$installed"
   before="$(version)"
+  login() { # Prints macOS's answer: 1 is on.
+    open -n --stderr "$PWD/update/login.log" "$installed" --args -example YES -testLogin YES -section settings -advanced YES
+    sleep 8; screencapture -x "shots/login-$1.png" || true
+    sed "s/^/LOGIN ITEM $1: /" update/login.log
+    pkill -x SleepManager; sleep 1
+  }
+  login before-update
 
   offer "$(shasum -a 256 update/SleepManager-99.0.0.dmg | cut -d' ' -f1)"
   open -n "$installed" --args -example YES -section settings -checkUpdates YES -updateFeed "file://$PWD/update/feed.json"
@@ -115,6 +145,7 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   [ -z "$(ls -A /Applications | grep '^\.SleepManager' || true)" ]
   echo "UPDATED: $before to $(version), reopened by itself, nothing left behind"
   pkill -x SleepManager; sleep 1
+  login after-update
 fi
 
 for section in nights repeat history awake settings scheduled; do

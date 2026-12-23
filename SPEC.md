@@ -157,6 +157,7 @@ Native Swift and SwiftUI, in two parts:
 **Administrator changes**
 - *Milestone 3:* the standard macOS password prompt for each batch, running `/usr/bin/pmset` with fixed arguments. No helper stays installed.
 - *Milestone 5, only if wanted:* a small helper that accepts a fixed list of settings and values, never free-form commands. Without an Apple team ID it cannot strongly prove which app is calling it, so it needs its own security review.
+- Opening at login uses `SMAppService.mainApp`, which needs no helper. macOS keeps the setting and lists the app in Login Items.
 - Apple's newer way of installing a helper (`SMAppService`) is reported as unreliable with home-made signatures. Do not depend on it.
 
 **Undo**

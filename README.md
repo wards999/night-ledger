@@ -16,6 +16,7 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 - Sleep settings for battery and mains, side by side, with switches, a review step and undo back to your own earlier values
 - Experimental, off by default: Wi-Fi and Bluetooth off during sleep, external drives disconnected during sleep, and an unofficial off switch for Smart Power Nap
 - Scheduled wakes, which you can cancel
+- Runs from the menu bar. The Dock icon shows only while the window is open, and closing the window leaves the app running. Open at login, in Settings, starts it quietly with the Mac
 - Check for Updates, in Settings, the Sleep Manager menu and the menu bar item: asks GitHub for the list of releases. If there is a newer one, Update Now downloads it, checks it against the SHA-256 fingerprint GitHub publishes, replaces the app and reopens it. Nothing is checked or installed unless you ask
 - Open a saved log (`pmset -g log > sleep.txt`), or try the example data
 

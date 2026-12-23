@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 import SleepCore
 
@@ -41,7 +42,7 @@ struct SettingsView: View {
                     }
                     .font(.body)
                     SystemSettingsLinks()
-                    updates
+                    thisApp
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -52,7 +53,14 @@ struct SettingsView: View {
             bar
         }
         .navigationTitle("Settings")
-        .onAppear { model.refreshStatus() }
+        .onAppear {
+            model.refreshStatus()
+            model.loginItem.refresh()
+        }
+        // The user may have come back from System Settings.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.loginItem.refresh()
+        }
     }
 
     @ViewBuilder private func group(_ group: EditableSettings.Group) -> some View {
@@ -101,13 +109,29 @@ struct SettingsView: View {
         }
     }
 
-    private var updates: some View {
+    private var thisApp: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Updates").font(.headline)
+            Text("Sleep Manager").font(.headline)
+            HStack(spacing: 10) {
+                SettingIcon("menubar.rectangle", .indigo)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Open at login")
+                    Text("Starts in the menu bar without opening this window.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let problem = model.loginItem.problem { Text(problem).font(.caption).foregroundStyle(.orange) }
+                }
+                Spacer()
+                if model.loginItem.needsApproval {
+                    Button("Allow in System Settings…") { SMAppService.openSystemSettingsLoginItems() }
+                } else {
+                    Toggle("Open at login", isOn: Binding { model.loginItem.isOn } set: { model.loginItem.set($0) })
+                        .toggleStyle(.switch).labelsHidden()
+                }
+            }
             HStack(spacing: 10) {
                 SettingIcon("arrow.down", .blue)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Sleep Manager \(UpdateChecker.currentVersion)")
+                    Text("Version \(UpdateChecker.currentVersion)")
                     Text("Asks GitHub only when you choose this, then offers to install a newer version.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -273,7 +297,7 @@ private struct WhileAsleepView: View {
                 "Can wake the Mac about once an hour. The off switch is unofficial, needs a restart, and a macOS update may undo it.") {
                 Button(model.smartPowerNapOff ? "Restore…" : "Turn Off…") { model.isChangingSmartNap = true }
             }
-            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. This only works while Sleep Manager is running.")
+            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. This only works while Sleep Manager is running. You can close this window: it stays in the menu bar.")
                 .font(.caption).foregroundStyle(.secondary)
             if let problem = actions.problem ?? model.smartNapMessage {
                 Label(problem, systemImage: "info.circle")
