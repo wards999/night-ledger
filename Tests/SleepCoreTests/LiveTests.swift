@@ -95,7 +95,13 @@ final class LiveTests: XCTestCase {
         var ledger = ChangeLedger()
         ledger.add(kept)
         try change(ledger.undoChanges(from: changed))
-        XCTAssertEqual(try snapshot(), before)
+        // On Apple Silicon macOS itself drops its read-only "SleepServices" line once anything
+        // is changed. Everything else must be exactly as it was.
+        func comparable(_ snapshot: SettingsSnapshot) -> [String] {
+            snapshot.profiles.flatMap { p in p.settings.filter { $0.key != "SleepServices" }.map { "\(p.source)/\($0.key)=\($0.value)" } }
+                + ["never sleep=\(snapshot.sleepDisabled)"]
+        }
+        XCTAssertEqual(comparable(try snapshot()), comparable(before))
     }
 
     func testSmartPowerNapOverrideOnThisMac() throws {
@@ -167,7 +173,14 @@ final class LiveTests: XCTestCase {
         XCTAssertNotNil(drive())
         try open.close()
 
-        XCTAssertTrue(ExternalDrives.unmount(volume))
+        // macOS may still be indexing a brand new volume, which counts as in use.
+        var isGone = false
+        for attempt in 1...4 where !isGone {
+            let start = Date()
+            isGone = ExternalDrives.unmount(volume)
+            print("LIVE unmount attempt \(attempt): \(isGone) after \(Date().timeIntervalSince(start)) s")
+        }
+        XCTAssertTrue(isGone)
         XCTAssertNil(drive())
         XCTAssertTrue(ExternalDrives.mount(volume))
         XCTAssertEqual(try String(contentsOfFile: file, encoding: .utf8), "kept")

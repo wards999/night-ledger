@@ -87,7 +87,9 @@ final class SleepActions {
             let deadline = Date().addingTimeInterval(15)
             for drive in ExternalDrives.mounted() where Date() < deadline {
                 drivesOwed = drivesOwed.filter { $0.uuid != drive.uuid } + [drive]
-                if !ExternalDrives.unmount(drive) { drivesOwed.removeAll { $0.uuid == drive.uuid } }
+                // Still remembered if this fails, because a slow disconnect can finish later.
+                // A drive that stayed connected needs nothing doing on wake.
+                _ = ExternalDrives.unmount(drive)
             }
         }
         if wifiOff { wifi.beforeSleep() }

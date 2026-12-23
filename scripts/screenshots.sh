@@ -34,7 +34,7 @@ fi
 # Ask GitHub for real. There must always be an answer, even if it is an error.
 echo "UPDATE CHECK: opened $(date -u +%T)"
 open -n --stderr "$PWD/shots/update-check.log" "build/Sleep Manager.app" --args -example YES -checkUpdates YES
-answer="up to date|is available|No releases|Couldn't check"
+answer="Message on screen: true"
 for _ in $(seq 60); do grep -Eqs "$answer" shots/update-check.log && break; sleep 1; done
 sleep 2; screencapture -x shots/update-check.png || true
 sed 's/^/UPDATE CHECK: /' shots/update-check.log
@@ -84,10 +84,11 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   # A file that doesn't match its fingerprint must change nothing.
   offer "$(printf '0%.0s' {1..64})"
   open -n --stderr "$PWD/update/refused.log" "$installed" --args -example YES -checkUpdates YES -testInstall YES -updateFeed "file://$PWD/update/feed.json"
-  for _ in $(seq 60); do grep -qs "didn't match the fingerprint" update/refused.log && break; sleep 1; done
+  for _ in $(seq 60); do grep -qs "$answer" update/refused.log && break; sleep 1; done
   sleep 2; screencapture -x shots/update-refused.png || true
   sed 's/^/REFUSAL: /' update/refused.log
   grep -q "didn't match the fingerprint" update/refused.log
+  grep -q "$answer" update/refused.log
   pkill -x SleepManager; sleep 1
   [ "$(version)" = "$before" ]
   echo "BAD UPDATE REFUSED: still $(version)"

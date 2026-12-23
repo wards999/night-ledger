@@ -26,7 +26,7 @@ enum UpdateChecker {
             do {
                 try await act(on: ask())
             } catch {
-                alert("Couldn't check for updates", error.localizedDescription, offersPage: true)
+                await alert("Couldn't check for updates", error.localizedDescription, offersPage: true)
             }
         }
     }
@@ -63,16 +63,19 @@ enum UpdateChecker {
     private static func act(on result: UpdateResult) async {
         switch result {
         case .available(let update):
-            let agreed = isTestingInstall || alert(
-                "Sleep Manager \(update.version) is available",
-                "You have version \(currentVersion)." + (update.isTest ? " The new one is marked as a test release." : "")
-                    + " Update Now downloads it from GitHub, checks it, replaces this copy and reopens the app.",
+            var agreed = isTestingInstall
+            if !agreed {
+                agreed = await alert(
+                    "Sleep Manager \(update.version) is available",
+                    "You have version \(currentVersion)." + (update.isTest ? " The new one is marked as a test release." : "")
+                        + " Update Now downloads it from GitHub, checks it, replaces this copy and reopens the app.",
                 buttons: ["Update Now", "Later"])
+            }
             if agreed { await install(update) }
         case .upToDate:
-            alert("You're up to date", "Sleep Manager \(currentVersion) is the newest version.")
+            await alert("You're up to date", "Sleep Manager \(currentVersion) is the newest version.")
         case .noReleases:
-            alert("No releases yet", "You have version \(currentVersion). Nothing has been published to compare it with.")
+            await alert("No releases yet", "You have version \(currentVersion). Nothing has been published to compare it with.")
         }
     }
 
@@ -91,7 +94,7 @@ enum UpdateChecker {
         // Also false when macOS runs a new download from a read-only place until it is moved.
         guard app.pathExtension == "app",
               FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path) else {
-            alert("Sleep Manager can't replace itself here",
+            await alert("Sleep Manager can't replace itself here",
                   "Move Sleep Manager to your Applications folder and try again, or install the new version by hand.",
                   offersPage: true)
             return
@@ -100,9 +103,9 @@ enum UpdateChecker {
         defer { panel?.orderOut(nil) }
         do {
             let old = try await Task.detached { try await replace(app, with: update) }.value
-            reopen(app, deleting: old)
+            await reopen(app, deleting: old)
         } catch {
-            alert("Version \(update.version) wasn't installed",
+            await alert("Version \(update.version) wasn't installed",
                   error.localizedDescription + " You still have version \(currentVersion).", offersPage: true)
         }
     }
@@ -182,7 +185,7 @@ enum UpdateChecker {
     }
 
     /// A small shell waits for this copy to quit, deletes it and opens the new one.
-    private static func reopen(_ app: URL, deleting old: URL) {
+    private static func reopen(_ app: URL, deleting old: URL) async {
         let shell = Process()
         shell.executableURL = URL(filePath: "/bin/sh")
         shell.arguments = ["-c", #"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; /bin/rm -rf "$2"; /usr/bin/open "$3""#,
@@ -190,7 +193,7 @@ enum UpdateChecker {
         do {
             try shell.run()
         } catch {
-            alert("The new version is installed", "Quit Sleep Manager and open it again to use it.")
+            await alert("The new version is installed", "Quit Sleep Manager and open it again to use it.")
             return
         }
         // An open sheet would otherwise stop the app quitting.
@@ -200,22 +203,31 @@ enum UpdateChecker {
 
     // MARK: - Messages
 
-    private static func alert(_ title: String, _ text: String, offersPage: Bool = false) {
-        if alert(title, text, buttons: offersPage ? ["Open Download Page", "Not Now"] : ["OK"]), offersPage {
+    private static func alert(_ title: String, _ text: String, offersPage: Bool = false) async {
+        let first = await alert(title, text, buttons: offersPage ? ["Open Download Page", "Not Now"] : ["OK"])
+        if first, offersPage {
             NSWorkspace.shared.open(Updates.page)
         }
     }
 
-    /// True if the first button was chosen.
-    private static func alert(_ title: String, _ text: String, buttons: [String]) -> Bool {
+    /// True if the first button was chosen. Opened from the run loop, not directly from a task:
+    /// a task holds up the main queue until it returns, and the message can then stay undrawn.
+    private static func alert(_ title: String, _ text: String, buttons: [String]) async -> Bool {
         panel?.orderOut(nil)
         note("\(title): \(text)")
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        buttons.forEach { alert.addButton(withTitle: $0) }
-        NSApp.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        return await withCheckedContinuation { answer in
+            RunLoop.main.perform {
+                MainActor.assumeIsolated {
+                    let alert = NSAlert()
+                    alert.messageText = title
+                    alert.informativeText = text
+                    buttons.forEach { alert.addButton(withTitle: $0) }
+                    NSApp.activate()
+                    DispatchQueue.main.async { note("Message on screen: \(alert.window.isVisible)") }
+                    answer.resume(returning: alert.runModal() == .alertFirstButtonReturn)
+                }
+            }
+        }
     }
 
     /// Lets the build machines' tests see each step.
