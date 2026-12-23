@@ -48,6 +48,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Asks macOS to open the app again, which leads to `showWindow`. macOS brings an app it opens
+    /// to the front, but can ignore a menu bar app that asks for that itself.
+    func expand() {
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: .init()) { [weak self] _, error in
+            if error != nil { DispatchQueue.main.async { self?.showWindow() } }
+        }
+    }
+
     private func leaveDockIfNoWindow() {
         // Only the main window can be closed. The Updates message has no close button.
         let isOpen = NSApp.windows.contains { $0.styleMask.contains(.closable) && ($0.isVisible || $0.isMiniaturized) }
@@ -79,7 +87,7 @@ struct WakeTraceApp: App {
         }
 
         MenuBarExtra("Wake Trace", systemImage: "moon.zzz") {
-            MenuPanel(model: model, open: delegate.showWindow)
+            MenuPanel(model: model, open: delegate.expand)
         }
         .menuBarExtraStyle(.window)
     }
