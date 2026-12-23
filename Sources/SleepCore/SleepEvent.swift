@@ -46,6 +46,12 @@ public struct SleepHistory: Equatable, Sendable {
     public var unrecognised: [String] = []
     public var entryCount = 0
 
+    public init(events: [SleepEvent] = [], unrecognised: [String] = [], entryCount: Int = 0) {
+        self.events = events
+        self.unrecognised = unrecognised
+        self.entryCount = entryCount
+    }
+
     public func count(_ kind: EventKind) -> Int { events.filter { $0.kind == kind }.count }
 }
 

@@ -26,13 +26,16 @@ struct HistoryView: View {
 
     /// Newest first.
     private var events: [SleepEvent] {
-        model.history.events.reversed().filter { event in
-            show.includes(event)
-                && (category == nil || event.cause.category == category)
-                && (search.isEmpty || [event.cause.title, event.rawCause ?? "", event.request?.process ?? "",
-                                       event.request?.info ?? ""]
-                    .contains { $0.localizedCaseInsensitiveContains(search) })
-        }
+        let newestFirst: [SleepEvent] = model.history.events.reversed()
+        return newestFirst.filter(matches)
+    }
+
+    private func matches(_ event: SleepEvent) -> Bool {
+        guard show.includes(event) else { return false }
+        if let category, event.cause.category != category { return false }
+        if search.isEmpty { return true }
+        let searched: [String?] = [event.cause.title, event.rawCause, event.request?.process, event.request?.info]
+        return searched.compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(search) }
     }
 
     var body: some View {
