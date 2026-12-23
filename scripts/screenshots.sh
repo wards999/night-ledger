@@ -41,6 +41,11 @@ expect() { # what, wanted kind
 open -n "build/Sleep Manager.app" --args -example YES -atLogin YES
 sleep 8; screencapture -x shots/menu-bar-login.png || true
 expect "started at login" UIElement
+pkill -x SleepManager; sleep 1
+open -n --stderr "$PWD/shots/panel.log" "build/Sleep Manager.app" --args -example YES -atLogin YES -testPanel YES
+sleep 8; screencapture -x shots/menu-bar-panel.png || true
+sed 's/^/MENU BAR: /' shots/panel.log
+expect "panel open" UIElement
 first="$(pgrep -x SleepManager)"
 open "build/Sleep Manager.app"
 sleep 5; screencapture -x shots/menu-bar-reopened.png || true

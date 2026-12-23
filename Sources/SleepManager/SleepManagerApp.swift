@@ -14,6 +14,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Nobody asked to see it when macOS starts it at login.
         if !LoginItem.startedThisCopy { DispatchQueue.main.async { self.showWindow() } }
         #if SCREENSHOTS
+        if UserDefaults.standard.bool(forKey: "testPanel") {
+            // Clicks the menu bar icon, as the user would.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                let items = NSApp.windows.filter { $0.className.contains("StatusBarWindow") }
+                    .compactMap { $0.value(forKey: "statusItem") as? NSStatusItem }
+                items.first?.button?.performClick(nil)
+                FileHandle.standardError.write(Data("Menu bar icons: \(items.count)\n".utf8))
+            }
+        }
         if UserDefaults.standard.bool(forKey: "testClose") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
                 NSApp.windows.filter { $0.styleMask.contains(.closable) }.forEach { $0.performClose(nil) }
@@ -67,43 +76,79 @@ struct SleepManagerApp: App {
         }
 
         MenuBarExtra("Sleep Manager", systemImage: "moon.zzz") {
-            MenuContent(model: model, open: delegate.showWindow)
+            MenuPanel(model: model, open: delegate.showWindow)
         }
+        .menuBarExtraStyle(.window)
     }
 }
 
-private struct MenuContent: View {
+/// Drops down from the menu bar icon: a summary, and a button to expand it to the main window.
+private struct MenuPanel: View {
     let model: AppModel
     let open: () -> Void
+    @Environment(\.dismiss) private var dismiss
 
-    private var blockers: [Blocker] { model.blockers.filter { $0.effect == .system } }
+    private var blockers: [String] {
+        Array(Set(model.blockers.filter { $0.effect == .system }.map(\.process))).sorted()
+    }
 
     var body: some View {
-        if model.blockersError != nil {
-            Text("Couldn't check what is keeping the Mac awake")
-        } else if blockers.isEmpty {
-            Text("No app is keeping this Mac awake")
-        } else {
-            Text("Keeping this Mac awake:")
-            ForEach(Array(Set(blockers.map(\.process))).sorted(), id: \.self) { Text($0) }
-        }
-        if model.neverSleepsByItself { Text("Set never to sleep by itself") }
-        if model.source == .thisMac, let wake = model.history.events.last(where: \.isWake) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Sleep Manager").font(.headline)
+                Spacer()
+                Button("Check Again", systemImage: "arrow.clockwise") { model.refresh() }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).help("Read this Mac again")
+            }
+            if let night = model.visibleNights.last {
+                row("moon.zzz", model.source == .thisMac ? "Last sleep" : "Last sleep (\(model.source.label))",
+                    [night.timeRange, NightText.battery(night), NightText.wakes(night.backgroundWakes.count)])
+            } else {
+                row("moon.zzz", "Last sleep", [model.isLoading ? "Reading the sleep log…" : "None recorded yet"])
+            }
+            if let wake = model.history.events.last(where: \.isWake) {
+                row("sun.max", "Last wake", [wake.date.formatted(date: .abbreviated, time: .shortened), wake.cause.title])
+            }
+            row("cup.and.saucer", "Awake now", awakeLines)
+            Button {
+                dismiss()
+                open()
+            } label: {
+                Label("Open Sleep Manager", systemImage: "arrow.up.left.and.arrow.down.right").frame(maxWidth: .infinity)
+            }
+            .controlSize(.large).buttonStyle(.borderedProminent)
             Divider()
-            Text("Last wake: \(wake.date.formatted(date: .abbreviated, time: .shortened))")
-            Text(wake.cause.title)
+            HStack {
+                Button("Check for Updates…") {
+                    dismiss()
+                    UpdateChecker.check()
+                }
+                Spacer()
+                Button("Quit") { NSApp.terminate(nil) }
+            }
+            .buttonStyle(.borderless)
         }
-        if model.source == .thisMac, let night = model.visibleNights.last {
-            Divider()
-            Text("Last sleep: \(night.timeRange)")
-            Text(NightText.battery(night))
-            Text(NightText.wakes(night.backgroundWakes.count))
+        .padding(16)
+        .frame(width: 320)
+        .onAppear { model.refresh() }
+    }
+
+    private var awakeLines: [String] {
+        var lines = model.blockersError != nil ? ["Couldn't check what is keeping the Mac awake"]
+            : blockers.isEmpty ? ["No app is keeping this Mac awake"]
+            : ["Kept awake by " + blockers.formatted()]
+        if model.neverSleepsByItself { lines.append("Set never to sleep by itself") }
+        return lines
+    }
+
+    private func row(_ icon: String, _ title: String, _ lines: [String]) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon).foregroundStyle(.indigo).frame(width: 22).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.medium)
+                ForEach(lines, id: \.self) { Text($0).foregroundStyle(.secondary) }
+            }
         }
-        Divider()
-        Button("Open Sleep Manager", action: open)
-        Button("Check Again") { model.refresh() }
-        Button("Check for Updates…") { UpdateChecker.check() }
-        Divider()
-        Button("Quit Sleep Manager") { NSApp.terminate(nil) }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
