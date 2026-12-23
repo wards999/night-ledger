@@ -1,6 +1,5 @@
 import SwiftUI
 import SleepCore
-import UniformTypeIdentifiers
 
 struct HistoryView: View {
     let model: AppModel
@@ -8,7 +7,6 @@ struct HistoryView: View {
     @State private var category: CauseCategory?
     @State private var search = ""
     @State private var selection: SleepEvent.ID?
-    @State private var isChoosingFile = false
 
     enum Show: String, CaseIterable, Identifiable {
         case all = "Everything", background = "Background wakes", full = "Full wakes", sleeps = "Sleeps"
@@ -49,43 +47,15 @@ struct HistoryView: View {
         .navigationTitle("History")
         .navigationSubtitle(model.source.label)
         .searchable(text: $search, prompt: "Search causes")
-        .toolbar {
-            Menu("Open", systemImage: "folder") {
-                Button("This Mac") { model.loadThisMac() }
-                Button("Saved Log…") { isChoosingFile = true }
-                Button("Example Data") { model.loadExample() }
-            }
-            .help("Choose which sleep log to show")
-        }
-        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.plainText, .log, .text]) { result in
-            switch result {
-            case .success(let url): model.open(url)
-            case .failure(let error): model.fileFailed(error)
-            }
-        }
-        .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first, url.isFileURL else { return false }
-            model.open(url)
-            return true
-        }
         .onChange(of: model.source) { selection = nil }
     }
 
     private var content: some View {
         VStack(spacing: 0) {
-            if let error = model.historyError {
-                ContentUnavailableView("Couldn't read the sleep log", systemImage: "exclamationmark.triangle",
-                                       description: Text(error))
-            } else if model.isLoading && model.history.events.isEmpty {
-                ProgressView("Reading the sleep log…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if events.isEmpty {
-                ContentUnavailableView(
-                    model.history.events.isEmpty ? "No sleep or wake events found" : "Nothing matches",
-                    systemImage: "moon.zzz",
-                    description: Text(model.history.events.isEmpty
-                        ? "The log had no sleep history in it. Try again after the Mac has slept, or open the example."
-                        : "Change the filters or clear the search."))
-            } else {
+            LogStateView(model: model, isEmpty: events.isEmpty,
+                         emptyText: model.history.events.isEmpty
+                            ? "The log had no sleep history in it. Try again after the Mac has slept, or open the example."
+                            : "Nothing matches. Change the filters or clear the search.") {
                 table
                 if let id = selection, let event = events.first(where: { $0.id == id }) {
                     Divider()

@@ -3,6 +3,8 @@ import Observation
 import SleepCore
 
 enum Section: String, CaseIterable, Identifiable {
+    case nights = "Nights"
+    case repeats = "Repeat causes"
     case history = "History"
     case awake = "Awake now"
     case settings = "Settings"
@@ -11,7 +13,9 @@ enum Section: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var icon: String {
         switch self {
-        case .history: "moon.zzz"
+        case .nights: "moon.zzz"
+        case .repeats: "repeat"
+        case .history: "list.bullet"
         case .awake: "cup.and.saucer"
         case .settings: "slider.horizontal.3"
         case .schedule: "calendar.badge.clock"
@@ -33,8 +37,12 @@ enum HistorySource: Equatable {
 
 @MainActor @Observable
 final class AppModel {
-    var section: Section? = .history
+    var section: Section? = .nights
     private(set) var history = SleepHistory()
+    /// Oldest first.
+    private(set) var nights: [Night] = []
+    var showsShortSleeps = false
+    private(set) var archiveWarning: String?
     private(set) var source = HistorySource.thisMac
     private(set) var isLoading = false
     private(set) var historyError: String?
@@ -55,7 +63,7 @@ final class AppModel {
         // macOS treats loose arguments as files to open, which stops the window appearing.
         let options = UserDefaults.standard
         if let name = options.string(forKey: "section") {
-            section = Section.allCases.first { $0.rawValue.lowercased().hasPrefix(name.lowercased()) } ?? .history
+            section = Section.allCases.first { $0.rawValue.lowercased().hasPrefix(name.lowercased()) } ?? .nights
         }
         refreshStatus()
         if options.bool(forKey: "example") { loadExample() } else { loadThisMac() }
@@ -64,6 +72,15 @@ final class AppModel {
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+    }
+
+    var visibleNights: [Night] { showsShortSleeps ? nights : nights.filter { !$0.isShort } }
+
+    /// Current settings are only quoted for this Mac's own log.
+    func advice(for night: Night) -> [Suggestion] {
+        let used = night.events[0].powerSource == "AC" ? "AC Power" : "Battery Power"
+        let profile = source == .thisMac ? profiles.first { $0.source == used } : nil
+        return Advice.suggestions(for: night, profile: profile)
     }
 
     /// The current power source won't let the Mac sleep by itself.
@@ -77,36 +94,42 @@ final class AppModel {
     }
 
     func loadThisMac() {
-        load(.thisMac) { try MacReader.pmset(["-g", "log"]) }
+        load(.thisMac) { try HistoryStore.update() }
     }
 
     func loadExample() {
-        load(.example) { ExampleLog.text }
+        load(.example) { (LogParser.parse(ExampleLog.text), nil) }
     }
 
     func open(_ url: URL) {
         load(.file(url.lastPathComponent)) {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            return String(decoding: try Data(contentsOf: url), as: UTF8.self)
+            return (LogParser.parse(String(decoding: try Data(contentsOf: url), as: UTF8.self)), nil)
         }
     }
 
     func fileFailed(_ error: Error) { historyError = error.localizedDescription }
 
-    private func load(_ newSource: HistorySource, read: @escaping @Sendable () throws -> String) {
+    private func load(_ newSource: HistorySource, read: @escaping @Sendable () throws -> (log: ParsedLog, warning: String?)) {
         loadNumber += 1
         let number = loadNumber
         isLoading = true
         historyError = nil
-        if source != newSource { history = SleepHistory() }
+        if source != newSource { (history, nights) = (SleepHistory(), []) }
         source = newSource
         Task {
-            let result = await Task.detached { Result { HistoryBuilder.build(from: try read()) } }.value
+            let result = await Task.detached {
+                Result {
+                    let (log, warning) = try read()
+                    let history = HistoryBuilder.build(from: log)
+                    return (history, NightBuilder.nights(in: history), warning)
+                }
+            }.value
             guard number == loadNumber else { return }
             isLoading = false
             switch result {
-            case .success(let loaded): history = loaded
+            case .success(let loaded): (history, nights, archiveWarning) = loaded
             case .failure(let error): historyError = error.localizedDescription
             }
         }

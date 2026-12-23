@@ -14,6 +14,6 @@ shoot() {
   sleep 1
 }
 shoot plain-launch
-for section in history awake settings scheduled; do
+for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done

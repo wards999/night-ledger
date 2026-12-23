@@ -1,0 +1,39 @@
+import Foundation
+
+/// Keeps sleep history after macOS has dropped it. The original log lines are stored, not
+/// the conclusions, so better cause rules also improve old nights.
+public enum Archive {
+    static let keptDomains: Set = ["Sleep", "Wake", "DarkWake", "Failure", "Wake Requests", "WakeDetails", "Start"]
+
+    public static func worthKeeping(_ entries: [LogEntry]) -> [LogEntry] {
+        entries.filter { keptDomains.contains($0.domain) }
+    }
+
+    private struct Key: Hashable {
+        let date: Date, domain: String, message: String
+
+        init(_ entry: LogEntry) {
+            date = entry.date
+            domain = entry.domain
+            // macOS adds the duration later, once the next event has happened.
+            message = entry.message
+                .replacingOccurrences(of: #"\s*\d+ secs\b.*$"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespaces)
+        }
+    }
+
+    /// Adds a fresh log to the stored one. Nothing stored is lost, even if macOS has
+    /// cleared its log or the clock was wrong. Where both have a line, the fresh one wins.
+    public static func merge(stored: [LogEntry], fresh: [LogEntry]) -> [LogEntry] {
+        let fresh = worthKeeping(fresh)
+        guard let earliest = fresh.map(\.date).min() else { return stored }
+        let freshKeys = Set(fresh.map(Key.init))
+        let kept = stored.filter { $0.date < earliest || !freshKeys.contains(Key($0)) }
+        return (kept + fresh).enumerated()
+            .sorted { ($0.element.date, $0.offset) < ($1.element.date, $1.offset) }
+            .map(\.element)
+    }
+
+    public static func encode(_ entries: [LogEntry]) throws -> Data { try JSONEncoder().encode(entries) }
+    public static func decode(_ data: Data) throws -> [LogEntry] { try JSONDecoder().decode([LogEntry].self, from: data) }
+}

@@ -50,6 +50,12 @@ private struct MenuContent: View {
             Text("Last wake: \(wake.date.formatted(date: .abbreviated, time: .shortened))")
             Text(wake.cause.title)
         }
+        if model.source == .thisMac, let night = model.visibleNights.last {
+            Divider()
+            Text("Last sleep: \(night.timeRange)")
+            Text(NightText.battery(night))
+            Text(NightText.wakes(night.backgroundWakes.count))
+        }
         Divider()
         Button("Open Night Ledger") {
             openWindow(id: "main")

@@ -1,7 +1,7 @@
 import Foundation
 
 /// One timestamped line of `pmset -g log`, plus any lines that wrapped from it.
-public struct LogEntry: Equatable, Sendable {
+public struct LogEntry: Equatable, Codable, Sendable {
     public let date: Date
     public let domain: String
     public var message: String
@@ -11,6 +11,11 @@ public struct ParsedLog: Equatable, Sendable {
     public var entries: [LogEntry] = []
     /// Lines that could not be placed anywhere. Shown to the user, never dropped silently.
     public var unrecognised: [String] = []
+
+    public init(entries: [LogEntry] = [], unrecognised: [String] = []) {
+        self.entries = entries
+        self.unrecognised = unrecognised
+    }
 }
 
 /// Reads the text output of `pmset -g log`. The format is undocumented, so anything

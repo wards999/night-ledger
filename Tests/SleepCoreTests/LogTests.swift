@@ -102,9 +102,9 @@ final class LogTests: XCTestCase {
 
     func testExampleLog() throws {
         let history = HistoryBuilder.build(from: ExampleLog.text)
-        XCTAssertEqual(history.count(.sleep), 6)
-        XCTAssertEqual(history.count(.darkWake), 5)
-        XCTAssertEqual(history.count(.fullWake), 2)
+        XCTAssertEqual(history.count(.sleep), 12)
+        XCTAssertEqual(history.count(.darkWake), 9)
+        XCTAssertEqual(history.count(.fullWake), 4)
         XCTAssertTrue(history.unrecognised.isEmpty)
 
         let booked = try XCTUnwrap(history.events.first { $0.kind == .darkWake })

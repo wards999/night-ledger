@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version="0.1.0"
+version="0.2.0"
 flags=(-c release --arch "${ARCH:-arm64}")
 swift build "${flags[@]}"
 binary="$(swift build "${flags[@]}" --show-bin-path)/NightLedger"

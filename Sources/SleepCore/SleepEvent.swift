@@ -45,6 +45,8 @@ public struct SleepHistory: Equatable, Sendable {
     public var events: [SleepEvent] = []
     public var unrecognised: [String] = []
     public var entryCount = 0
+    /// Times the Mac started up. A sleep that was cut short by one has no known end.
+    public var restarts: [Date] = []
 
     public init(events: [SleepEvent] = [], unrecognised: [String] = [], entryCount: Int = 0) {
         self.events = events
@@ -85,6 +87,9 @@ public enum HistoryBuilder {
                     booking = nil
                 }
                 history.events.append(event)
+            case "Start":
+                history.restarts.append(entry.date)
+                booking = nil
             default:
                 break
             }

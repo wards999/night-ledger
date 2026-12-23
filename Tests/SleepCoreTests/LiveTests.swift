@@ -29,6 +29,14 @@ final class LiveTests: XCTestCase {
         print("LIVE entries=\(history.entryCount) events=\(history.events.count) unrecognised=\(history.unrecognised.count)")
     }
 
+    func testAskingForAllHistoryLosesNothing() throws {
+        let recent = Archive.worthKeeping(LogParser.parse(try pmset("-g", "log")).entries)
+        let all = Archive.worthKeeping(LogParser.parse(try pmset("-g", "log", "-all")).entries)
+        XCTAssertGreaterThanOrEqual(all.count, recent.count)
+        XCTAssertEqual(Archive.merge(stored: all, fresh: recent).count, all.count)
+        print("LIVE kept recent=\(recent.count) all=\(all.count)")
+    }
+
     func testEverySettingIsRead() throws {
         let text = try pmset("-g", "custom")
         let profiles = SettingsParser.parseProfiles(text)

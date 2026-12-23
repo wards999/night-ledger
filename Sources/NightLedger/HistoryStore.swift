@@ -1,0 +1,45 @@
+import Foundation
+import SleepCore
+
+/// This Mac's saved sleep history: ~/Library/Application Support/Night Ledger/history.json
+enum HistoryStore {
+    static let folder = URL.applicationSupportDirectory.appending(path: "Night Ledger", directoryHint: .isDirectory)
+    static let file = folder.appending(path: "history.json")
+
+    /// Two refreshes close together must not write over each other.
+    private static let lock = NSLock()
+
+    /// Reads macOS's log, adds it to the saved history and returns both together.
+    /// The warning is set when history could be read but not saved.
+    static func update() throws -> (log: ParsedLog, warning: String?) {
+        lock.lock()
+        defer { lock.unlock() }
+
+        var stored: [LogEntry] = []
+        var warning: String?
+        let exists = FileManager.default.fileExists(atPath: file.path)
+        if exists {
+            do {
+                stored = try Archive.decode(Data(contentsOf: file))
+            } catch {
+                // Leave the damaged file alone so it can still be rescued.
+                warning = "Saved history couldn't be read, so only macOS's recent log is shown. Nothing was overwritten."
+            }
+        }
+
+        // macOS shows seven days unless asked for everything, so ask once, on first use.
+        let text = try MacReader.pmset(exists ? ["-g", "log"] : ["-g", "log", "-all"])
+        let fresh = LogParser.parse(text)
+        let merged = Archive.merge(stored: stored, fresh: fresh.entries)
+
+        if warning == nil, merged != stored {
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Archive.encode(merged).write(to: file, options: .atomic)
+            } catch {
+                warning = "History couldn't be saved: \(error.localizedDescription)"
+            }
+        }
+        return (ParsedLog(entries: merged, unrecognised: fresh.unrecognised), warning)
+    }
+}

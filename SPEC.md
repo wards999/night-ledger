@@ -119,7 +119,8 @@ Its page does not publish these rules, so they are ours:
 - A night starts at a lid-close sleep (`Clamshell Sleep` in the log) and ends at the next full wake. Background wakes in between belong to that night. [Mac test] for full wakes that happen with the lid still closed.
 - Macs without a lid, and sleeps started another way, are shown as ordinary sleep sessions.
 - Drain is only rated for sleeps spent wholly on battery. Mains nights still list their wakes.
-- Rating limits will be visible in the app, and chosen after seeing your real nights.
+- Rating limits are visible in the app: Low under 1% an hour, Medium 1% to 2%, High 2% or more. They are provisional until checked against real nights. Sleeps under an hour are not rated.
+- A repeat offender is a cause seen on at least three nights, and at least half of the nights in the chosen period.
 - The log often gives a hardware or system code rather than an app. When it does, the app says so instead of guessing.
 
 ### New

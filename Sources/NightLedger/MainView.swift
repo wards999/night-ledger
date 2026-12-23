@@ -1,8 +1,10 @@
 import SwiftUI
 import SleepCore
+import UniformTypeIdentifiers
 
 struct MainView: View {
     @Bindable var model: AppModel
+    @State private var isChoosingFile = false
 
     var body: some View {
         NavigationSplitView {
@@ -13,7 +15,9 @@ struct MainView: View {
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 240)
         } detail: {
-            switch model.section ?? .history {
+            switch model.section ?? .nights {
+            case .nights: NightsView(model: model)
+            case .repeats: RepeatsView(model: model)
             case .history: HistoryView(model: model)
             case .awake: AwakeView(model: model)
             case .settings: SettingsView(model: model)
@@ -22,9 +26,37 @@ struct MainView: View {
         }
         .frame(minWidth: 860, minHeight: 480)
         .toolbar {
+            Menu("Open", systemImage: "folder") {
+                Button("This Mac") { model.loadThisMac() }
+                Button("Saved Log…") { isChoosingFile = true }
+                Button("Example Data") { model.loadExample() }
+                Divider()
+                Button("Show Saved History in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([HistoryStore.file])
+                }
+                .disabled(!FileManager.default.fileExists(atPath: HistoryStore.file.path))
+            }
+            .help("Choose which sleep log to show")
             Button("Refresh", systemImage: "arrow.clockwise") { model.refresh() }
                 .help("Read this Mac again")
         }
+        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.plainText, .log, .text]) { result in
+            switch result {
+            case .success(let url): open(url)
+            case .failure(let error): model.fileFailed(error)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first, url.isFileURL else { return false }
+            open(url)
+            return true
+        }
+    }
+
+    /// Opens a saved log, moving to a page that shows it.
+    private func open(_ url: URL) {
+        if ![.nights, .repeats, .history].contains(model.section) { model.section = .nights }
+        model.open(url)
     }
 }
 
