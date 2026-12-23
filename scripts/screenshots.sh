@@ -7,7 +7,7 @@ mkdir -p shots
 shoot() {
   local name="$1"; shift
   open -n "build/Night Ledger.app" "$@"
-  sleep 8
+  sleep "${WAIT:-8}"
   pgrep -x NightLedger
   screencapture -x "shots/$name.png" || echo "no screenshot for $name"
   pkill -x NightLedger
@@ -19,7 +19,8 @@ screencapture -x shots/disk-image.png || echo "no screenshot for disk-image"
 hdiutil detach "/Volumes/Night Ledger" -force
 
 shoot plain-launch
-shoot update-check --args -example YES -checkUpdates YES
+# Longer than the app's own 15-second limit, so there is always an answer to see.
+WAIT=25 shoot update-check --args -example YES -checkUpdates YES
 for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done
