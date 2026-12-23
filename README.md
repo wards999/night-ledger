@@ -1,6 +1,6 @@
 # Night Ledger
 
-A Mac app that shows why your Mac woke up and what is keeping it awake. Requires macOS 26 or later.
+A Mac app that shows why your Mac woke up and what is keeping it awake. Requires an Apple Silicon Mac (M1 or later) with macOS 26 or later.
 
 **Status: early version 0.1.** It only reads information. It never asks for a password, changes a setting or uses the network.
 

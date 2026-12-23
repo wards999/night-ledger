@@ -89,6 +89,7 @@ The main evidence is Apple's own source: PowerManagement-1846.0.25.0.1 (`pmset` 
 ### macOS 27 and Intel
 - macOS 27 is out, and it runs on Apple Silicon only. macOS 26 is the last version for Intel.
 - Target macOS 26 as the minimum and support 27 from the start, or the app dates quickly.
+- **Apple Silicon only**, decided by the owner on 23 December 2026. Intel facts above are kept as background.
 
 ## 3. Features
 
@@ -179,7 +180,7 @@ Native Swift and SwiftUI, in two parts:
 5. **Optional extras,** each tested first: Wi-Fi/Bluetooth, scripts, Smart Power Nap, profiles, Shortcuts.
 
 **Milestone 1 is done when**
-- parser tests pass on your Mac, covering Intel and Apple Silicon samples, unknown lines, missing charge values and cut-off output;
+- parser tests pass on an Apple Silicon Mac, covering Apple Silicon samples, unknown lines, missing charge values and cut-off output;
 - the app's sleep and wake counts match `pmset -g log` for the same period;
 - a saved copy of the log, opened as a file, gives the same history as reading it live;
 - its settings match `pmset -g custom` exactly;

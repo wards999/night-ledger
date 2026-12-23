@@ -1,12 +1,11 @@
 #!/bin/bash
 # Builds build/Night Ledger.app and a zip of it.
-# Uses a universal build (Apple chip and Intel) when full Xcode is present.
+# Apple Silicon only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version="0.1.0"
-flags=(-c release)
-if xcodebuild -version >/dev/null 2>&1; then flags+=(--arch arm64 --arch x86_64); fi
+flags=(-c release --arch arm64)
 swift build "${flags[@]}"
 binary="$(swift build "${flags[@]}" --show-bin-path)/NightLedger"
 
