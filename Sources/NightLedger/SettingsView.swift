@@ -296,7 +296,8 @@ struct ReviewSheet: View {
                             if let warning = change.warning {
                                 Label(warning, systemImage: "exclamationmark.triangle").font(.callout)
                             }
-                            if let item = model.ledger.undoable.first(where: { $0.id == change.id }), item.lastSet != change.from {
+                            // Only before the change: afterwards the ledger already holds the new value.
+                            if !isWorking, !isDone, let item = model.ledger.undoable.first(where: { $0.id == change.id }), item.lastSet != change.from {
                                 Label("Something else has changed this since Night Ledger set it to \(display(change, item.lastSet)).",
                                       systemImage: "info.circle").font(.callout)
                             }
