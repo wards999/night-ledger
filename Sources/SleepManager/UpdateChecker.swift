@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import SleepCore
+import SwiftUI
 
 /// Updates when asked, as Vault and Glance do: Check for Updates makes one request to GitHub, and
 /// Update Now downloads the new version, checks it, puts it in place of this one and reopens it.
@@ -9,24 +10,26 @@ enum UpdateChecker {
     private struct Problem: LocalizedError { let errorDescription: String? }
 
     private static var isBusy = false
-    private static var panel: NSPanel?
-    private static var panelText: NSTextField?
+    private static let status = UpdateStatus()
+    private static var window: NSWindow?
 
     static var currentVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     static func check() {
-        guard !isBusy else { return }
+        guard !isBusy else {
+            window?.makeKeyAndOrderFront(nil)
+            return
+        }
         isBusy = true
-        note("Check asked for")
+        showProgress("Checking for updates…")
         Task {
-            note("Check started")
             defer { isBusy = false }
             do {
-                try await act(on: ask())
+                show(try await ask())
             } catch {
-                await alert("Couldn't check for updates", error.localizedDescription, offersPage: true)
+                show("Couldn't check for updates", error.localizedDescription, offersPage: true)
             }
         }
     }
@@ -60,22 +63,18 @@ enum UpdateChecker {
         }
     }
 
-    private static func act(on result: UpdateResult) async {
+    private static func show(_ result: UpdateResult) {
         switch result {
         case .available(let update):
-            var agreed = isTestingInstall
-            if !agreed {
-                agreed = await alert(
-                    "Sleep Manager \(update.version) is available",
-                    "You have version \(currentVersion)." + (update.isTest ? " The new one is marked as a test release." : "")
-                        + " Update Now downloads it from GitHub, checks it, replaces this copy and reopens the app.",
-                buttons: ["Update Now", "Later"])
-            }
-            if agreed { await install(update) }
+            show("Sleep Manager \(update.version) is available",
+                 "You have version \(currentVersion)." + (update.isTest ? " The new one is marked as a test release." : "")
+                     + " Update Now downloads it from GitHub, checks it, replaces this copy and reopens the app.",
+                 action: "Update Now", dismiss: "Later") { install(update) }
+            if isTestingInstall { install(update) }
         case .upToDate:
-            await alert("You're up to date", "Sleep Manager \(currentVersion) is the newest version.")
+            show("You're up to date", "Sleep Manager \(currentVersion) is the newest version.")
         case .noReleases:
-            await alert("No releases yet", "You have version \(currentVersion). Nothing has been published to compare it with.")
+            show("No releases yet", "You have version \(currentVersion). Nothing has been published to compare it with.")
         }
     }
 
@@ -89,24 +88,27 @@ enum UpdateChecker {
 
     // MARK: - Installing
 
-    private static func install(_ update: AvailableUpdate) async {
+    private static func install(_ update: AvailableUpdate) {
         let app = Bundle.main.bundleURL
         // Also false when macOS runs a new download from a read-only place until it is moved.
         guard app.pathExtension == "app",
               FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path) else {
-            await alert("Sleep Manager can't replace itself here",
-                  "Move Sleep Manager to your Applications folder and try again, or install the new version by hand.",
-                  offersPage: true)
+            show("Sleep Manager can't replace itself here",
+                 "Move Sleep Manager to your Applications folder and try again, or install the new version by hand.",
+                 offersPage: true)
             return
         }
+        isBusy = true
         showProgress("Downloading version \(update.version)…")
-        defer { panel?.orderOut(nil) }
-        do {
-            let old = try await Task.detached { try await replace(app, with: update) }.value
-            await reopen(app, deleting: old)
-        } catch {
-            await alert("Version \(update.version) wasn't installed",
-                  error.localizedDescription + " You still have version \(currentVersion).", offersPage: true)
+        Task {
+            defer { isBusy = false }
+            do {
+                let old = try await Task.detached { try await replace(app, with: update) }.value
+                reopen(app, deleting: old)
+            } catch {
+                show("Version \(update.version) wasn't installed",
+                     error.localizedDescription + " You still have version \(currentVersion).", offersPage: true)
+            }
         }
     }
 
@@ -185,7 +187,7 @@ enum UpdateChecker {
     }
 
     /// A small shell waits for this copy to quit, deletes it and opens the new one.
-    private static func reopen(_ app: URL, deleting old: URL) async {
+    private static func reopen(_ app: URL, deleting old: URL) {
         let shell = Process()
         shell.executableURL = URL(filePath: "/bin/sh")
         shell.arguments = ["-c", #"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; /bin/rm -rf "$2"; /usr/bin/open "$3""#,
@@ -193,7 +195,7 @@ enum UpdateChecker {
         do {
             try shell.run()
         } catch {
-            await alert("The new version is installed", "Quit Sleep Manager and open it again to use it.")
+            show("The new version is installed", "Quit Sleep Manager and open it again to use it.")
             return
         }
         // An open sheet would otherwise stop the app quitting.
@@ -203,31 +205,47 @@ enum UpdateChecker {
 
     // MARK: - Messages
 
-    private static func alert(_ title: String, _ text: String, offersPage: Bool = false) async {
-        let first = await alert(title, text, buttons: offersPage ? ["Open Download Page", "Not Now"] : ["OK"])
-        if first, offersPage {
+    // Not NSAlert: it always loads the app's icon, which freezes the app if macOS's icon service is slow.
+    private static func show(_ title: String, _ text: String, action: String? = nil, dismiss: String = "OK",
+                             perform: @escaping () -> Void = {}) {
+        note("\(title): \(text)")
+        status.title = title
+        status.text = text
+        status.isWorking = false
+        status.action = action
+        status.dismissTitle = dismiss
+        status.perform = perform
+        status.dismiss = { window?.orderOut(nil) }
+        open()
+    }
+
+    private static func show(_ title: String, _ text: String, offersPage: Bool) {
+        show(title, text, action: "Open Download Page", dismiss: "Not Now") {
+            window?.orderOut(nil)
             NSWorkspace.shared.open(Updates.page)
         }
     }
 
-    /// True if the first button was chosen. Opened from the run loop, not directly from a task:
-    /// a task holds up the main queue until it returns, and the message can then stay undrawn.
-    private static func alert(_ title: String, _ text: String, buttons: [String]) async -> Bool {
-        panel?.orderOut(nil)
-        note("\(title): \(text)")
-        return await withCheckedContinuation { answer in
-            RunLoop.main.perform {
-                MainActor.assumeIsolated {
-                    let alert = NSAlert()
-                    alert.messageText = title
-                    alert.informativeText = text
-                    buttons.forEach { alert.addButton(withTitle: $0) }
-                    NSApp.activate()
-                    DispatchQueue.main.async { note("Message on screen: \(alert.window.isVisible)") }
-                    answer.resume(returning: alert.runModal() == .alertFirstButtonReturn)
-                }
-            }
+    private static func showProgress(_ title: String) {
+        note(title)
+        status.title = title
+        status.text = ""
+        status.isWorking = true
+        open()
+    }
+
+    private static func open() {
+        if window == nil {
+            let new = NSWindow(contentViewController: NSHostingController(rootView: UpdateView(status: status)))
+            new.styleMask = [.titled]
+            new.title = "Updates"
+            new.isReleasedWhenClosed = false
+            new.center()
+            window = new
         }
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+        if !status.isWorking { DispatchQueue.main.async { note("Message on screen: \(window?.isVisible == true)") } }
     }
 
     /// Lets the build machines' tests see each step.
@@ -236,26 +254,43 @@ enum UpdateChecker {
         FileHandle.standardError.write(Data("\(Date().formatted(.iso8601)) \(text)\n".utf8))
         #endif
     }
+}
 
-    private static func showProgress(_ text: String) {
-        note(text)
-        if panel == nil {
-            let label = NSTextField(labelWithString: text)
-            label.frame = NSRect(x: 56, y: 22, width: 300, height: 20)
-            let spinner = NSProgressIndicator(frame: NSRect(x: 20, y: 22, width: 20, height: 20))
-            spinner.style = .spinning
-            spinner.startAnimation(nil)
-            let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 64),
-                                 styleMask: [.titled], backing: .buffered, defer: false)
-            window.title = "Updating Sleep Manager"
-            window.contentView?.addSubview(spinner)
-            window.contentView?.addSubview(label)
-            window.isFloatingPanel = true
-            window.center()
-            panel = window
-            panelText = label
+@MainActor @Observable
+private final class UpdateStatus {
+    var title = ""
+    var text = ""
+    var isWorking = false
+    var action: String?
+    var dismissTitle = "OK"
+    @ObservationIgnored var perform: () -> Void = {}
+    @ObservationIgnored var dismiss: () -> Void = {}
+}
+
+private struct UpdateView: View {
+    let status: UpdateStatus
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                if status.isWorking { ProgressView().controlSize(.small) }
+                Text(status.title).font(.headline)
+            }
+            if !status.isWorking {
+                Text(status.text).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer()
+                    if let action = status.action {
+                        Button(status.dismissTitle) { status.dismiss() }.keyboardShortcut(.cancelAction)
+                        Button(action) { status.perform() }.keyboardShortcut(.defaultAction)
+                    } else {
+                        Button(status.dismissTitle) { status.dismiss() }.keyboardShortcut(.defaultAction)
+                    }
+                }
+                .padding(.top, 6)
+            }
         }
-        panelText?.stringValue = text
-        panel?.orderFront(nil)
+        .padding(20)
+        .frame(width: 420, alignment: .leading)
     }
 }

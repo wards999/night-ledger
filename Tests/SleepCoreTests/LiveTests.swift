@@ -96,10 +96,10 @@ final class LiveTests: XCTestCase {
         ledger.add(kept)
         try change(ledger.undoChanges(from: changed))
         // On Apple Silicon macOS itself drops its read-only "SleepServices" line once anything
-        // is changed. Everything else must be exactly as it was.
+        // is changed, and lists the rest in another order. Every value must be as it was.
         func comparable(_ snapshot: SettingsSnapshot) -> [String] {
             snapshot.profiles.flatMap { p in p.settings.filter { $0.key != "SleepServices" }.map { "\(p.source)/\($0.key)=\($0.value)" } }
-                + ["never sleep=\(snapshot.sleepDisabled)"]
+                .sorted() + ["never sleep=\(snapshot.sleepDisabled)"]
         }
         XCTAssertEqual(comparable(try snapshot()), comparable(before))
     }
@@ -180,6 +180,7 @@ final class LiveTests: XCTestCase {
             isGone = ExternalDrives.unmount(volume)
             print("LIVE unmount attempt \(attempt): \(isGone) after \(Date().timeIntervalSince(start)) s")
         }
+        if !isGone { try shell("diskutil unmount /Volumes/NLTest 2>&1 | sed 's/^/LIVE unmount refused: /' >&2; sudo -n lsof /Volumes/NLTest 2>/dev/null | sed 's/^/LIVE unmount open: /' >&2") }
         XCTAssertTrue(isGone)
         XCTAssertNil(drive())
         XCTAssertTrue(ExternalDrives.mount(volume))
