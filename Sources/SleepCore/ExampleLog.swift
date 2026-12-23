@@ -1,3 +1,5 @@
+import Foundation
+
 /// Made-up data for trying the app without a real log. Not taken from anyone's Mac.
 public enum ExampleLog {
     private static func line(_ time: String, _ domain: String, _ message: String) -> String {

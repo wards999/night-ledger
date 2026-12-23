@@ -87,7 +87,7 @@ public enum CauseRules {
         }
         let text = raw.lowercased()
         for rule in kind == .sleep ? sleepRules : wakeRules
-        where rule.needles.contains(where: text.contains) {
+        where rule.needles.contains(where: { text.contains($0) }) {
             return rule.cause
         }
         return Cause(category: .unknown, title: "Unknown reason",

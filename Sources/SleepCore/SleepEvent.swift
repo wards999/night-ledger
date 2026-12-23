@@ -99,9 +99,7 @@ public enum HistoryBuilder {
         var tail = ""
         var source: String?
         if let using = entry.message.range(of: #" Using (AC|Batt)\b"#,
-                                           options: [.regularExpression, .caseInsensitive, .backwards])
-            ?? entry.message.range(of: #" Using (AC|Batt)\b"#,
-                                   options: [.regularExpression, .caseInsensitive]) {
+                                           options: [.regularExpression, .caseInsensitive]) {
             description = String(entry.message[..<using.lowerBound])
             tail = String(entry.message[using.upperBound...])
             source = entry.message[using].uppercased().hasSuffix("AC") ? "AC" : "Battery"
