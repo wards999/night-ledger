@@ -64,6 +64,22 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(SettingsParser.parseSchedule("No scheduled events.").isEmpty)
     }
 
+    func testCancelCommandOnlyTakesPlainEvents() {
+        func command(_ text: String, repeats: Bool = false) -> String? {
+            ScheduledEvent(id: 0, text: text, repeats: repeats).cancelCommand
+        }
+        XCTAssertEqual(command("wake at 02/01/2026 03:00:00 by 'com.apple.alarm.x-1' User visible: true"),
+                       "/usr/bin/pmset schedule cancel wake '02/01/26 03:00:00' 'com.apple.alarm.x-1'")
+        XCTAssertEqual(command("wakeorpoweron at 02/01/26 03:00:00 by 'My App'"),
+                       "/usr/bin/pmset schedule cancel wakeorpoweron '02/01/26 03:00:00' 'My App'")
+        XCTAssertNil(command("wake at 02/01/2026 03:00:00 by 'a'; reboot; ''"))
+        XCTAssertNil(command("wake at 02/01/2026 03:00:00 by '$(reboot)'"))
+        XCTAssertNil(command("wake at 02/01/2026 03:00:00 by 'a\" & x'"))
+        XCTAssertNil(command("wake at 02/01/2026 03:00:00"))
+        XCTAssertNil(command("cancelall at 02/01/2026 03:00:00 by 'a'"))
+        XCTAssertNil(command("wake at 7:00AM weekdays only", repeats: true))
+    }
+
     func testBlockers() {
         XCTAssertEqual(Blocker.effect(of: "PreventUserIdleSystemSleep"), .system)
         XCTAssertEqual(Blocker.effect(of: "PreventUserIdleDisplaySleep"), .display)

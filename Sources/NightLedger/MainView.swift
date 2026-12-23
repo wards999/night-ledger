@@ -69,6 +69,7 @@ struct AwakeView: View {
             if let error = model.blockersError {
                 Label(error, systemImage: "exclamationmark.triangle")
             }
+            if let message = model.quitMessage { Label(message, systemImage: "info.circle") }
             if model.neverSleepsByItself {
                 Label("This Mac is set never to sleep by itself on \(model.powerSource ?? "this power source").",
                       systemImage: "exclamationmark.triangle")
@@ -97,6 +98,9 @@ struct AwakeView: View {
                         }
                     }
                     Text(blocker.explanation)
+                    if let app = MacReader.quittableApp(blocker) {
+                        Button("Quit \(app.localizedName ?? blocker.process)") { model.quit(app) }
+                    }
                     Text("\(blocker.type) · process \(blocker.pid) · \(blocker.reason)")
                         .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
@@ -108,23 +112,54 @@ struct AwakeView: View {
 
 struct ScheduleView: View {
     let model: AppModel
+    @State private var asking: Cancellation?
+
+    private struct Cancellation {
+        let title: String
+        let command: String
+        let gone: ([ScheduledEvent]) -> Bool
+    }
 
     var body: some View {
         List {
             if let error = model.settingsError {
                 Label(error, systemImage: "exclamationmark.triangle")
             }
-            group("One-off", model.schedule.filter { !$0.repeats })
-            group("Repeating", model.schedule.filter(\.repeats))
+            if let message = model.scheduleMessage { Label(message, systemImage: "info.circle") }
+            group("One-off", model.schedule.filter { !$0.repeats }, cancelAll: Cancellation(
+                title: "Cancel every one-off event?", command: ScheduledEvent.cancelAllCommand,
+                gone: { $0.allSatisfy(\.repeats) }))
+            group("Repeating", model.schedule.filter(\.repeats), cancelAll: Cancellation(
+                title: "Cancel all repeating events, including any repeating sleep or shutdown?",
+                command: ScheduledEvent.cancelRepeatingCommand, gone: { !$0.contains(where: \.repeats) }))
         }
         .navigationTitle("Scheduled")
         .onAppear { model.refreshStatus() }
+        .confirmationDialog(asking?.title ?? "", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } },
+                            presenting: asking) { item in
+            Button("Cancel Schedule", role: .destructive) { model.cancelWakes(item.command, gone: item.gone) }
+            Button("Keep", role: .cancel) {}
+        } message: { _ in
+            Text("Night Ledger can't undo this. An alarm or reminder that relies on it may not wake the Mac. macOS and apps can book new events later.")
+        }
     }
 
-    private func group(_ title: String, _ events: [ScheduledEvent]) -> some View {
+    private func group(_ title: String, _ events: [ScheduledEvent], cancelAll: Cancellation) -> some View {
         SwiftUI.Section(title) {
             if events.isEmpty { Text("Nothing scheduled.").foregroundStyle(.secondary) }
-            ForEach(events) { Text($0.text).textSelection(.enabled) }
+            ForEach(events) { event in
+                HStack {
+                    Text(event.text).textSelection(.enabled)
+                    Spacer()
+                    if let command = event.cancelCommand {
+                        Button("Cancel…") {
+                            asking = Cancellation(title: "Cancel this event?", command: command,
+                                                  gone: { !$0.contains { $0.text == event.text } })
+                        }
+                    }
+                }
+            }
+            if !events.isEmpty { Button("Cancel All \(title)…") { asking = cancelAll } }
         }
     }
 }

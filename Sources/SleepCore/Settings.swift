@@ -80,6 +80,18 @@ public struct ScheduledEvent: Identifiable, Equatable, Sendable {
     public let id: Int
     public let text: String
     public let repeats: Bool
+
+    /// Cancels this one event. Nil for repeating events, which macOS only cancels together,
+    /// and for anything not in the plain form that is safe to pass to a command.
+    public var cancelCommand: String? {
+        guard !repeats, let match = text.wholeMatch(
+            of: /(wake|poweron|wakeorpoweron|sleep|shutdown|restart) at ([0-9]{2}\/[0-9]{2}\/)(?:[0-9]{2})?([0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) by '([A-Za-z0-9._ -]+)'(?: leeway secs: [0-9]+)?(?: User visible: true)?/)
+        else { return nil }
+        return "/usr/bin/pmset schedule cancel \(match.1) '\(match.2)\(match.3) \(match.4)' '\(match.5)'"
+    }
+
+    public static let cancelAllCommand = "/usr/bin/pmset schedule cancelall"
+    public static let cancelRepeatingCommand = "/usr/bin/pmset repeat cancel"
 }
 
 public enum SettingInfo {

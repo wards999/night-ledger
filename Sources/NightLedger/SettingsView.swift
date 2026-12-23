@@ -194,26 +194,30 @@ private struct WhileAsleepView: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        @Bindable var radios = model.radios
+        @Bindable var actions = model.sleepActions
         VStack(alignment: .leading, spacing: 10) {
             Text("While asleep (experimental)").font(.headline)
             row("Turn Wi-Fi off during sleep",
-                radios.hasWifi ? "Stops network wakes. Find My and wake over Wi-Fi won't work while asleep." : "No Wi-Fi was found on this Mac.") {
-                Toggle("Turn Wi-Fi off during sleep", isOn: $radios.wifiOff).disabled(!radios.hasWifi)
+                actions.hasWifi ? "Stops network wakes. Find My and wake over Wi-Fi won't work while asleep." : "No Wi-Fi was found on this Mac.") {
+                Toggle("Turn Wi-Fi off during sleep", isOn: $actions.wifiOff).disabled(!actions.hasWifi)
             }
             row("Turn Bluetooth off during sleep",
-                radios.hasBluetooth
+                actions.hasBluetooth
                     ? "Stops headphones and other devices waking the Mac. A Bluetooth keyboard or mouse can't wake it either, so use the lid or power button."
                     : "This version of macOS doesn't offer a way to do this.") {
-                Toggle("Turn Bluetooth off during sleep", isOn: $radios.bluetoothOff).disabled(!radios.hasBluetooth)
+                Toggle("Turn Bluetooth off during sleep", isOn: $actions.bluetoothOff).disabled(!actions.hasBluetooth)
+            }
+            row("Disconnect external drives during sleep",
+                "Unmounts them before sleep and reconnects them after. A drive that is in use is left alone.") {
+                Toggle("Disconnect external drives during sleep", isOn: $actions.drivesOff)
             }
             row("Smart Power Nap",
                 "Can wake the Mac about once an hour. The off switch is unofficial, needs a restart, and a macOS update may undo it.") {
                 Button(model.smartPowerNapOff ? "Restore…" : "Turn Off…") { model.isChangingSmartNap = true }
             }
-            Text("Wi-Fi and Bluetooth come back on when the Mac wakes fully. This only works while Night Ledger is running.")
+            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. This only works while Night Ledger is running.")
                 .font(.caption).foregroundStyle(.secondary)
-            if let problem = radios.problem ?? model.smartNapMessage {
+            if let problem = actions.problem ?? model.smartNapMessage {
                 Label(problem, systemImage: "info.circle")
             }
         }

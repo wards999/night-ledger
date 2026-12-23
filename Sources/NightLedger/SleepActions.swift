@@ -3,23 +3,38 @@ import CoreWLAN
 import Observation
 import SleepCore
 
-/// Wi-Fi and Bluetooth off during sleep. Both are off unless chosen, and work only while
-/// Night Ledger is running.
+/// Wi-Fi, Bluetooth and external drives off during sleep. All are off unless chosen, and work
+/// only while Night Ledger is running.
 @MainActor @Observable
-final class SleepRadios {
+final class SleepActions {
     var wifiOff = UserDefaults.standard.bool(forKey: "wifiOffInSleep") {
         didSet { UserDefaults.standard.set(wifiOff, forKey: "wifiOffInSleep") }
     }
     var bluetoothOff = UserDefaults.standard.bool(forKey: "bluetoothOffInSleep") {
         didSet { UserDefaults.standard.set(bluetoothOff, forKey: "bluetoothOffInSleep") }
     }
-    private(set) var problem: String?
+    var drivesOff = UserDefaults.standard.bool(forKey: "drivesOffInSleep") {
+        didSet { UserDefaults.standard.set(drivesOff, forKey: "drivesOffInSleep") }
+    }
+    private var radioProblem: String?
+    private var driveProblem: String?
+    var problem: String? {
+        let all = [radioProblem, driveProblem].compactMap { $0 }
+        return all.isEmpty ? nil : all.joined(separator: " ")
+    }
+
+    /// Drives this app disconnected and hasn't yet brought back. Saved, in case it stops first.
+    private var drivesOwed: [ExternalDrives.Volume] {
+        get { UserDefaults.standard.data(forKey: "drivesOwed").flatMap { try? JSONDecoder().decode([ExternalDrives.Volume].self, from: $0) } ?? [] }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "drivesOwed") }
+    }
+    @ObservationIgnored private var driveTask: Task<Void, Never>?
 
     let hasWifi = Wifi.isOn() != nil
     let hasBluetooth = Bluetooth.isAvailable
 
-    @ObservationIgnored private let wifi = SleepRadios.remembered("wifiOwed", isOn: Wifi.isOn, set: Wifi.set)
-    @ObservationIgnored private let bluetooth = SleepRadios.remembered("bluetoothOwed", isOn: Bluetooth.isOn, set: Bluetooth.set)
+    @ObservationIgnored private let wifi = SleepActions.remembered("wifiOwed", isOn: Wifi.isOn, set: Wifi.set)
+    @ObservationIgnored private let bluetooth = SleepActions.remembered("bluetoothOwed", isOn: Bluetooth.isOn, set: Bluetooth.set)
 
     init() {
         // Something may still be off if the app stopped while the Mac was asleep.
@@ -37,19 +52,52 @@ final class SleepRadios {
         }
     }
 
+    /// Drives can take a while to spin up, so this keeps trying in the background.
+    private func restoreDrives() {
+        driveTask?.cancel()
+        guard !drivesOwed.isEmpty else { return }
+        driveTask = Task {
+            for _ in 0..<8 {
+                let waiting = drivesOwed
+                let back = await Task.detached {
+                    let mounted = Set(ExternalDrives.mounted().map(\.uuid))
+                    return waiting.filter { mounted.contains($0.uuid) || ExternalDrives.mount($0) }
+                }.value
+                drivesOwed.removeAll { back.contains($0) }
+                if drivesOwed.isEmpty {
+                    driveProblem = nil
+                    return
+                }
+                guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            }
+            driveProblem = "Not reconnected after sleep: \(drivesOwed.map(\.name).joined(separator: ", ")). Unplug and plug in the drive."
+            drivesOwed = []
+        }
+    }
+
     private static func remembered(_ key: String, isOn: @escaping () -> Bool?, set: @escaping (Bool) -> Void) -> SleepSwitch {
         SleepSwitch(isOn: isOn, set: set, owed: { UserDefaults.standard.bool(forKey: key) },
                     setOwed: { UserDefaults.standard.set($0, forKey: key) })
     }
 
     private func beforeSleep() {
+        driveTask?.cancel()
+        if drivesOff {
+            // macOS waits up to 30 seconds for an app before sleeping, so stop well short.
+            let deadline = Date().addingTimeInterval(15)
+            for drive in ExternalDrives.mounted() where Date() < deadline {
+                drivesOwed = drivesOwed.filter { $0.uuid != drive.uuid } + [drive]
+                if !ExternalDrives.unmount(drive) { drivesOwed.removeAll { $0.uuid == drive.uuid } }
+            }
+        }
         if wifiOff { wifi.beforeSleep() }
         if bluetoothOff { bluetooth.beforeSleep() }
     }
 
     func restore() {
         let failed = [(wifi.restore(), "Wi-Fi"), (bluetooth.restore(), "Bluetooth")].filter { !$0.0 }.map(\.1)
-        problem = failed.isEmpty ? nil : "\(failed.joined(separator: " and ")) didn't come back on after sleep. Turn it on in Control Center."
+        restoreDrives()
+        radioProblem = failed.isEmpty ? nil : "\(failed.joined(separator: " and ")) didn't come back on after sleep. Turn it on in Control Center."
     }
 }
 

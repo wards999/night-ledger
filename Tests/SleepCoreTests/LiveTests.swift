@@ -115,5 +115,62 @@ final class LiveTests: XCTestCase {
         try run(SmartPowerNap.restoreCommand)
         XCTAssertFalse(isOff())
     }
+
+    @discardableResult
+    private func shell(_ command: String, asRoot: Bool = false) throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: asRoot ? "/usr/bin/sudo" : "/bin/sh")
+        process.arguments = (asRoot ? ["-n", "/bin/sh"] : []) + ["-c", command]
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
+    }
+
+    func testCancelScheduledWakesOnThisMac() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["NIGHT_LEDGER_CHANGE_SETTINGS"] == "1")
+        func schedule() throws -> [ScheduledEvent] { SettingsParser.parseSchedule(try pmset("-g", "sched")) }
+        for day in ["01", "02"] {
+            XCTAssertEqual(try shell("/usr/bin/pmset schedule wake '03/\(day)/30 03:00:00' 'night ledger-test'", asRoot: true), 0)
+        }
+        XCTAssertEqual(try shell("/usr/bin/pmset repeat wakeorpoweron MTWRF 07:00:00", asRoot: true), 0)
+        Thread.sleep(forTimeInterval: 1)
+
+        let mine = try schedule().filter { $0.text.contains("night ledger-test") }
+        XCTAssertEqual(mine.count, 2)
+        XCTAssertTrue(try schedule().contains(where: \.repeats))
+        XCTAssertEqual(try shell(try XCTUnwrap(mine.first?.cancelCommand), asRoot: true), 0)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(try schedule().filter { $0.text.contains("night ledger-test") }.map(\.text), mine.dropFirst().map(\.text))
+
+        try shell(ScheduledEvent.cancelAllCommand, asRoot: true)
+        try shell(ScheduledEvent.cancelRepeatingCommand, asRoot: true)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(try schedule().contains { $0.repeats || $0.text.contains("night ledger-test") })
+    }
+
+    /// Uses a disk image in place of a real drive.
+    func testDriveComesBackAndIsNeverForced() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["NIGHT_LEDGER_CHANGE_SETTINGS"] == "1")
+        let image = NSTemporaryDirectory() + "drive-\(UUID().uuidString).dmg"
+        XCTAssertEqual(try shell("hdiutil create -size 20m -fs APFS -volname NLTest '\(image)' && hdiutil attach '\(image)'"), 0)
+        defer { _ = try? shell("hdiutil detach -force /Volumes/NLTest; rm -f '\(image)'") }
+        let file = "/Volumes/NLTest/note.txt"
+        try "kept".write(toFile: file, atomically: true, encoding: .utf8)
+
+        XCTAssertFalse(ExternalDrives.mounted().contains { $0.name == "NLTest" }, "Disk images are left alone in normal use")
+        func drive() -> ExternalDrives.Volume? { ExternalDrives.mounted(includingDiskImages: true).first { $0.name == "NLTest" } }
+        let volume = try XCTUnwrap(drive())
+
+        let open = try XCTUnwrap(FileHandle(forReadingAtPath: file))
+        XCTAssertFalse(ExternalDrives.unmount(volume), "A drive in use must stay")
+        XCTAssertNotNil(drive())
+        try open.close()
+
+        XCTAssertTrue(ExternalDrives.unmount(volume))
+        XCTAssertNil(drive())
+        XCTAssertTrue(ExternalDrives.mount(volume))
+        XCTAssertEqual(try String(contentsOfFile: file, encoding: .utf8), "kept")
+    }
 }
 #endif

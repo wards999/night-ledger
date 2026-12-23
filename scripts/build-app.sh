@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version="0.3.0"
+version="0.4.0"
 flags=(-c release --arch "${ARCH:-arm64}")
 # Adds launch options that open test screens. Never used for the app people download.
 [ "${SCREENSHOTS:-}" = 1 ] && flags+=(-Xswiftc -DSCREENSHOTS)

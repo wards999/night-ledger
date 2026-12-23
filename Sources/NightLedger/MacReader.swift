@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import IOKit.ps
 import IOKit.pwr_mgt
 import SleepCore
@@ -52,6 +52,14 @@ enum MacReader {
             }
         }
         return found.sorted { ($0.effect.rawValue, $0.process.lowercased(), $0.id) < ($1.effect.rawValue, $1.process.lowercased(), $1.id) }
+    }
+
+    /// The app behind a blocker, if it is one the user could sensibly quit. Parts of macOS aren't.
+    static func quittableApp(_ blocker: Blocker) -> NSRunningApplication? {
+        guard let app = NSRunningApplication(processIdentifier: pid_t(blocker.pid)), app.activationPolicy != .prohibited,
+              app != .current, let path = app.bundleURL?.path,
+              !path.hasPrefix("/System/Library/"), !path.hasPrefix("/usr/") else { return nil }
+        return app
     }
 
     private static func processName(_ pid: Int) -> String {

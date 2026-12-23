@@ -2,7 +2,7 @@
 
 A Mac app that shows why your Mac woke up and what is keeping it awake. Requires an Apple Silicon Mac (M1 or later) with macOS 26 or later.
 
-**Status: early version 0.3.** It changes a setting only after you review the change and enter your Mac password. It uses the network only when you choose Check for Updates.
+**Status: early version 0.4.** It changes a setting only after you review the change and enter your Mac password. It uses the network only when you choose Check for Updates.
 
 **[Download the newest version](https://github.com/wards999/night-ledger/releases)**, open the disk image and drag Night Ledger onto Applications.
 
@@ -10,10 +10,10 @@ A Mac app that shows why your Mac woke up and what is keeping it awake. Requires
 - Repeat causes across nights
 - Reports as plain text or Markdown, shown to you before you copy or save them
 - Sleep and wake history with plain-English causes, filters and search
-- What is keeping the Mac or its screen awake now
+- What is keeping the Mac or its screen awake now, with a Quit button for apps
 - Sleep settings for battery and mains, side by side, with switches, a review step and undo back to your own earlier values
-- Experimental, off by default: Wi-Fi and Bluetooth off during sleep, and an unofficial off switch for Smart Power Nap
-- Scheduled wakes
+- Experimental, off by default: Wi-Fi and Bluetooth off during sleep, external drives disconnected during sleep, and an unofficial off switch for Smart Power Nap
+- Scheduled wakes, which you can cancel
 - Check for Updates, in the Night Ledger menu and the menu bar item: asks GitHub for the list of releases, and opens the download page if there is a newer one
 - Open a saved log (`pmset -g log > sleep.txt`), or try the example data
 

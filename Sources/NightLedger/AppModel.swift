@@ -59,7 +59,9 @@ final class AppModel {
     var showsAdvanced = false
     private(set) var ledger = ChangeLedger()
     private(set) var ledgerError: String?
-    let radios = SleepRadios()
+    let sleepActions = SleepActions()
+    private(set) var scheduleMessage: String?
+    private(set) var quitMessage: String?
     private(set) var smartPowerNapOff = false
     private(set) var smartNapMessage: String?
     var isChangingSmartNap = false
@@ -127,6 +129,35 @@ final class AppModel {
         let failed = try await SettingsChanger.apply(changes)
         if failed != nil { pending = [:] }
         return failed
+    }
+
+    /// `gone` checks the fresh list, because macOS can report success without cancelling.
+    func cancelWakes(_ command: String, gone: @escaping ([ScheduledEvent]) -> Bool) {
+        do {
+            guard try SettingsChanger.runAsAdministrator(command, prompt: "Night Ledger wants to cancel scheduled wakes.") else { return }
+        } catch {
+            scheduleMessage = error.localizedDescription
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            let now = await Task.detached { try? SettingsParser.parseSchedule(MacReader.pmset(["-g", "sched"])) }.value
+            if let now { schedule = now }
+            scheduleMessage = now.map(gone) == true ? "Cancelled."
+                : "Something is still scheduled. macOS or an app may have booked it again."
+        }
+    }
+
+    /// Asks the app to quit in the normal way, so it can still ask about unsaved work.
+    func quit(_ app: NSRunningApplication) {
+        let name = app.localizedName ?? "The app"
+        quitMessage = nil
+        app.terminate()
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if !app.isTerminated { quitMessage = "\(name) is still open. It may be asking you something." }
+            refreshStatus()
+        }
     }
 
     func toggleSmartPowerNap() {
