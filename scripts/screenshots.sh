@@ -30,8 +30,19 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   [ ! -e "$support/Night Ledger" ]
   echo "FILES MOVED: $(ls "$support/Sleep Manager" | tr '\n' ' ')"
 fi
-# Longer than the app's own 15-second limit, so there is always an answer to see.
-WAIT=25 shoot update-check --args -example YES -checkUpdates YES
+
+# Ask GitHub for real. There must always be an answer, even if it is an error.
+echo "UPDATE CHECK: opened $(date -u +%T)"
+open -n --stderr "$PWD/shots/update-check.log" "build/Sleep Manager.app" --args -example YES -checkUpdates YES
+answer="up to date|is available|No releases|Couldn't check"
+for _ in $(seq 60); do grep -Eqs "$answer" shots/update-check.log && break; sleep 1; done
+sleep 2; screencapture -x shots/update-check.png || true
+sed 's/^/UPDATE CHECK: /' shots/update-check.log
+if ! grep -Eq "$answer" shots/update-check.log; then
+  sample SleepManager 3 -file shots/update-check-sample.txt || true
+  exit 1
+fi
+pkill -x SleepManager; sleep 1
 shoot advanced --args -example YES -section settings -advanced YES
 shoot review --args -section settings -testReview YES
 

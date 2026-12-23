@@ -19,7 +19,9 @@ enum UpdateChecker {
     static func check() {
         guard !isBusy else { return }
         isBusy = true
+        note("Check asked for")
         Task {
+            note("Check started")
             defer { isBusy = false }
             do {
                 try await act(on: ask())
@@ -45,6 +47,7 @@ enum UpdateChecker {
         var request = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+        note("Release list received")
         if let status = (response as? HTTPURLResponse)?.statusCode, status != 200 {
             throw Problem(errorDescription: status == 403 || status == 429
                 ? "GitHub is limiting requests from your connection. Try again in an hour."
