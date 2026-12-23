@@ -1,0 +1,42 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: swift test
+      - name: Build app
+        run: bash scripts/build-app.sh
+      - name: Screenshots
+        run: |
+          mkdir -p shots
+          for section in history awake settings scheduled; do
+            open -n "build/Night Ledger.app" --args --example --section $section
+            sleep 8
+            pgrep -x NightLedger
+            screencapture -x "shots/$section.png" || echo "no screenshot for $section"
+            pkill -x NightLedger
+            sleep 1
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NightLedger
+          path: build/NightLedger.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

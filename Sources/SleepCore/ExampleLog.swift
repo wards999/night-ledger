@@ -1,0 +1,37 @@
+/// Made-up data for trying the app without a real log. Not taken from anyone's Mac.
+public enum ExampleLog {
+    private static func line(_ time: String, _ domain: String, _ message: String) -> String {
+        "2026-03-\(time) +0000 " + domain.padding(toLength: 20, withPad: " ", startingAt: 0) + "\t" + message
+    }
+
+    public static let text = [
+        "PM ASL data store: /var/log/powermanagement",
+        "",
+        "Time stamp                Domain              \tMessage\tDuration\tDelay",
+        "==========                ======              \t=======\t========\t=====",
+        "UUID: 00000000-0000-0000-0000-000000000001",
+        line("03 22:58:04", "Assertions", "PID 210(coreaudiod) Released PreventUserIdleSystemSleep \"com.apple.audio.context\" 00:41:07  id:0x0x100000001 [System: PrevIdle DeclUser kDisp]"),
+        line("03 23:04:10", "Sleep", "Entering Sleep state due to 'Clamshell Sleep':TCPKeepAlive=active Using Batt (Charge:91%) 1805 secs"),
+        line("03 23:04:12", "Wake Requests", "[*process=dasd request=SleepService deltaSecs=1803 wakeAt=2026-03-03 23:34:15 info=\"com.apple.example.backup\"] [process=powerd request=Maintenance deltaSecs=7200 wakeAt=2026-03-04 01:04:12]"),
+        line("03 23:34:15", "DarkWake", "DarkWake from Deep Idle [CDNPB] : due to NUB.SPMI0Sw3IRQ nub-spmi0.0x02 rtc/SleepService Using BATT (Charge:90%) 45 secs"),
+        line("03 23:34:15", "WakeDetails", "DriverReason:rtc - DriverDetails:"),
+        line("03 23:35:00", "Sleep", "Entering Sleep state due to 'Sleep Service Back to Sleep':TCPKeepAlive=active Using Batt (Charge:90%) 5100 secs"),
+        line("04 01:00:00", "DarkWake", "DarkWake from Deep Idle [CDNP] : due to smc.sysState.Wake wifibt wlan E_TKO_TCP_DATA ARPT/ Using BATT (Charge:87%) 12 secs"),
+        line("04 01:00:12", "Sleep", "Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using Batt (Charge:87%) 7188 secs"),
+        line("04 03:00:00", "DarkWake", "DarkWake from Deep Idle [CDNP] : due to bluetooth-pcie Using BATT (Charge:82%) 20 secs"),
+        line("04 03:00:20", "Sleep", "Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using Batt (Charge:82%) 9580 secs"),
+        line("04 05:40:00", "DarkWake", "DarkWake from Deep Idle [CDNP] : due to example.code.0x42 Using BATT (Charge:79%) 8 secs"),
+        line("04 05:40:08", "Sleep", "Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using Batt (Charge:79%) 6300 secs"),
+        line("04 07:25:08", "Wake", "Wake from Deep Idle [CDNVA] : due to smc.sysState.Wake lidopen HID Activity Using BATT (Charge:76%) 14092 secs"),
+        "Sleep/Wakes since boot at 2026-03-01 08:00:00 +0000:12   Dark Wake Count in this sleep cycle:4",
+        "",
+        "UUID: 00000000-0000-0000-0000-000000000002",
+        line("04 11:20:00", "Sleep", "Entering Sleep state due to 'Idle Sleep':TCPKeepAlive=active Using AC (Charge:100%) 3600 secs"),
+        line("04 12:20:00", "DarkWake", "DarkWake from Deep Idle [CDNP] : due to smc.sysState.Wake USB-C_plug Using AC (Charge:100%) 5 secs"),
+        line("04 12:20:05", "Wake", "DarkWake to FullWake from Deep Idle [CDNVA] : due to UserActivity Assertion Using AC (Charge:100%)"),
+        "",
+        "Showing all currently held IOKit power assertions",
+        "Assertion status system-wide:",
+        "   PreventUserIdleSystemSleep     1",
+    ].joined(separator: "\n")
+}

@@ -1,0 +1,61 @@
+import SwiftUI
+import SleepCore
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    // Closing the window leaves the menu bar item running.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
+@main
+struct NightLedgerApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        Window("Night Ledger", id: "main") {
+            MainView(model: model)
+        }
+        .defaultSize(width: 1080, height: 680)
+        .commands {
+            CommandGroup(after: .toolbar) {
+                Button("Refresh") { model.refresh() }.keyboardShortcut("r")
+            }
+        }
+
+        MenuBarExtra("Night Ledger", systemImage: "moon.zzz") {
+            MenuContent(model: model)
+        }
+    }
+}
+
+private struct MenuContent: View {
+    let model: AppModel
+    @Environment(\.openWindow) private var openWindow
+
+    private var blockers: [Blocker] { model.blockers.filter { $0.effect == .system } }
+
+    var body: some View {
+        if model.blockersError != nil {
+            Text("Couldn't check what is keeping the Mac awake")
+        } else if blockers.isEmpty {
+            Text("No app is keeping this Mac awake")
+        } else {
+            Text("Keeping this Mac awake:")
+            ForEach(Array(Set(blockers.map(\.process))).sorted(), id: \.self) { Text($0) }
+        }
+        if model.neverSleepsByItself { Text("Set never to sleep by itself") }
+        if model.source == .thisMac, let wake = model.history.events.last(where: \.isWake) {
+            Divider()
+            Text("Last wake: \(wake.date.formatted(date: .abbreviated, time: .shortened))")
+            Text(wake.cause.title)
+        }
+        Divider()
+        Button("Open Night Ledger") {
+            openWindow(id: "main")
+            NSApp.activate()
+        }
+        Button("Check Again") { model.refresh() }
+        Divider()
+        Button("Quit Night Ledger") { NSApp.terminate(nil) }
+    }
+}
