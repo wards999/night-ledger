@@ -85,7 +85,7 @@ public struct ScheduledEvent: Identifiable, Equatable, Sendable {
     /// and for anything not in the plain form that is safe to pass to a command.
     public var cancelCommand: String? {
         guard !repeats, let match = text.wholeMatch(
-            of: /(wake|poweron|wakeorpoweron|sleep|shutdown|restart) at ([0-9]{2}\/[0-9]{2}\/)(?:[0-9]{2})?([0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) by '([A-Za-z0-9._ -]+)'(?: leeway secs: [0-9]+)?(?: User visible: true)?/)
+            of: #/(wake|poweron|wakeorpoweron|sleep|shutdown|restart) at ([0-9]{2}\/[0-9]{2}\/)(?:[0-9]{2})?([0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) by '([A-Za-z0-9._ -]+)'(?: leeway secs: [0-9]+)?(?: User visible: true)?/#)
         else { return nil }
         return "/usr/bin/pmset schedule cancel \(match.1) '\(match.2)\(match.3) \(match.4)' '\(match.5)'"
     }
