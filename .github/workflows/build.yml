@@ -27,7 +27,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: NightLedger-apple-silicon
-          path: build/NightLedger.zip
+          path: build/*.dmg
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: NightLedger
-          path: build/NightLedger.zip
+          path: build/*.dmg
   screenshots:
     runs-on: macos-26-intel
     timeout-minutes: 20

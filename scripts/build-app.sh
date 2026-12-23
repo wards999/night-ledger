@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds build/Night Ledger.app and a zip of it.
+# Builds build/Night Ledger.app and a disk image of it.
 # The app is for Apple Silicon. ARCH=x86_64 exists only so Intel build machines can take screenshots.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,5 +30,27 @@ PLIST
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-ditto -c -k --keepParent "$app" build/NightLedger.zip
+
+# The disk image holds the app and a shortcut to Applications to drag it onto.
+dmg="build/NightLedger-$version.dmg"
+mkdir build/dmg
+ditto "$app" "build/dmg/Night Ledger.app"
+ln -s /Applications build/dmg/Applications
+# hdiutil sometimes reports "Resource busy" on build machines, so allow a few tries.
+for try in 1 2 3; do
+  hdiutil create -volname "Night Ledger" -srcfolder build/dmg -format UDZO -ov "$dmg" && break
+  [ "$try" = 3 ] && exit 1
+  sleep 5
+done
+rm -rf build/dmg
+
+# Check the copy people will actually install.
+hdiutil verify "$dmg"
+mount="$(mktemp -d)"
+hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
+codesign --verify --strict "$mount/Night Ledger.app"
+cmp "$app/Contents/MacOS/NightLedger" "$mount/Night Ledger.app/Contents/MacOS/NightLedger"
+[ "$(readlink "$mount/Applications")" = /Applications ]
+echo "DMG checked: $(ls "$mount" | tr '\n' ' ')"
+hdiutil detach "$mount" || hdiutil detach -force "$mount"
 lipo -archs "$app/Contents/MacOS/NightLedger"

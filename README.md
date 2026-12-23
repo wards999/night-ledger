@@ -4,7 +4,7 @@ A Mac app that shows why your Mac woke up and what is keeping it awake. Requires
 
 **Status: early version 0.2.** It never asks for a password or changes a setting. It uses the network only when you choose Check for Updates.
 
-**[Download the newest version](https://github.com/wards999/night-ledger/releases)**
+**[Download the newest version](https://github.com/wards999/night-ledger/releases)**, open the disk image and drag Night Ledger onto Applications.
 
 - A card for each night: battery lost, drain rating, background wakes, causes and settings to check
 - Repeat causes across nights
@@ -22,7 +22,7 @@ It reads Apple's undocumented `pmset` log, so a macOS update may change what it 
 
 ## Build it yourself
 
-`swift test` runs the tests. `bash scripts/build-app.sh` makes `build/Night Ledger.app`.
+`swift test` runs the tests. `bash scripts/build-app.sh` makes `build/Night Ledger.app` and a disk image of it.
 
 Builds aren't notarised by Apple, so macOS asks you to approve a downloaded copy the first time, in System Settings > Privacy & Security.
 

@@ -13,6 +13,11 @@ shoot() {
   pkill -x NightLedger
   sleep 1
 }
+open build/NightLedger-*.dmg
+sleep 6
+screencapture -x shots/disk-image.png || echo "no screenshot for disk-image"
+hdiutil detach "/Volumes/Night Ledger" -force
+
 shoot plain-launch
 shoot update-check --args -example YES -checkUpdates YES
 for section in nights repeat history awake settings scheduled; do
