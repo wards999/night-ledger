@@ -42,25 +42,7 @@ struct HistoryView: View {
         VStack(spacing: 0) {
             controls
             Divider()
-            if let error = model.historyError {
-                ContentUnavailableView("Couldn't read the sleep log", systemImage: "exclamationmark.triangle",
-                                       description: Text(error))
-            } else if model.isLoading && model.history.events.isEmpty {
-                ProgressView("Reading the sleep log…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if events.isEmpty {
-                ContentUnavailableView(
-                    model.history.events.isEmpty ? "No sleep or wake events found" : "Nothing matches",
-                    systemImage: "moon.zzz",
-                    description: Text(model.history.events.isEmpty
-                        ? "The log had no sleep history in it. Try again after the Mac has slept, or open the example."
-                        : "Change the filters or clear the search."))
-            } else {
-                table
-                if let id = selection, let event = events.first(where: { $0.id == id }) {
-                    Divider()
-                    EventDetail(event: event)
-                }
-            }
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             footer
         }
@@ -89,6 +71,30 @@ struct HistoryView: View {
         .onChange(of: model.source) { selection = nil }
     }
 
+    private var content: some View {
+        VStack(spacing: 0) {
+            if let error = model.historyError {
+                ContentUnavailableView("Couldn't read the sleep log", systemImage: "exclamationmark.triangle",
+                                       description: Text(error))
+            } else if model.isLoading && model.history.events.isEmpty {
+                ProgressView("Reading the sleep log…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if events.isEmpty {
+                ContentUnavailableView(
+                    model.history.events.isEmpty ? "No sleep or wake events found" : "Nothing matches",
+                    systemImage: "moon.zzz",
+                    description: Text(model.history.events.isEmpty
+                        ? "The log had no sleep history in it. Try again after the Mac has slept, or open the example."
+                        : "Change the filters or clear the search."))
+            } else {
+                table
+                if let id = selection, let event = events.first(where: { $0.id == id }) {
+                    Divider()
+                    EventDetail(event: event)
+                }
+            }
+        }
+    }
+
     private var controls: some View {
         HStack {
             Picker("Show", selection: $show) {
@@ -107,11 +113,11 @@ struct HistoryView: View {
     private var table: some View {
         Table(events, selection: $selection) {
             TableColumn("Time") { Text($0.date.formatted(date: .abbreviated, time: .standard)) }
-                .width(min: 150, ideal: 170)
+                .width(min: 180, ideal: 205)
             TableColumn("Event") { Text($0.kind.title) }.width(min: 110, ideal: 120)
-            TableColumn("Cause") { Text($0.cause.title) }.width(min: 160, ideal: 230)
-            TableColumn("Type") { Text($0.cause.category.rawValue) }.width(min: 80, ideal: 110)
-            TableColumn("Lasted") { Text(Self.duration($0.duration)) }.width(min: 70, ideal: 90)
+            TableColumn("Cause") { Text($0.cause.title) }.width(min: 160, ideal: 215)
+            TableColumn("Type") { Text($0.cause.category.rawValue) }.width(min: 80, ideal: 125)
+            TableColumn("Lasted") { Text(Self.duration($0.duration)) }.width(min: 60, ideal: 70)
             TableColumn("Battery") { event in
                 Text(event.charge.map { "\($0)%" + (event.powerSource == "AC" ? " (mains)" : "") } ?? "–")
             }
