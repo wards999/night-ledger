@@ -91,6 +91,6 @@ public enum CauseRules {
             return rule.cause
         }
         return Cause(category: .unknown, title: "Unknown reason",
-                     explanation: "macOS recorded a hardware or system code with no public meaning. The original text is shown below.")
+                     explanation: "macOS recorded a hardware or system code with no public meaning. Select the event in History to see the original text.")
     }
 }

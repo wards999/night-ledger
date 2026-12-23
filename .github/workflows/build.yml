@@ -25,6 +25,10 @@ jobs:
           bash scripts/build-app.sh
           bash scripts/screenshots.sh
       - uses: actions/upload-artifact@v4
+        with:
+          name: NightLedger-apple-silicon
+          path: build/NightLedger.zip
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots-apple-silicon

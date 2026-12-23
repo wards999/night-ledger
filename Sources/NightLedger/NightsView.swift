@@ -125,7 +125,7 @@ private struct NightCard: View {
             Text(NightText.battery(night))
             HStack {
                 Text(NightText.wakes(night.backgroundWakes.count))
-                if let top = night.causes.first { Text("· mostly \(top.cause.title)").lineLimit(1) }
+                if let top = night.causes.first { Text((night.causes.count > 1 ? "· mostly " : "· ") + top.cause.title).lineLimit(1) }
             }
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -142,7 +142,9 @@ private struct NightCard: View {
 
 enum NightText {
     static func battery(_ night: Night) -> String {
-        let text = ReportWriter.battery(night)
+        // The rating has its own badge on screen.
+        var text = ReportWriter.battery(night)
+        if let rating = night.rating { text = text.replacingOccurrences(of: " (\(rating.rawValue))", with: "") }
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
@@ -176,7 +178,7 @@ private struct BatteryBar: View {
                     Capsule().fill(.quaternary)
                     Capsule().fill((night.rating?.color ?? .gray).opacity(0.7))
                         .frame(width: space.size.width * Double(from) / 100)
-                    Capsule().fill(.secondary)
+                    Capsule().fill(Color(nsColor: .systemGray))
                         .frame(width: space.size.width * Double(to) / 100)
                 }
             }
@@ -316,7 +318,7 @@ struct RepeatsView: View {
                         Spacer()
                         VStack(alignment: .trailing, spacing: 3) {
                             Text("\(item.nightsSeen) of \(item.nightsTotal) nights")
-                            Text("\(item.tally.wakes) wakes, \(ReportWriter.duration(item.tally.secondsAwake)) awake")
+                            Text("\(item.tally.wakes) \(item.tally.wakes == 1 ? "wake" : "wakes"), \(ReportWriter.duration(item.tally.secondsAwake)) awake")
                                 .foregroundStyle(.secondary)
                         }
                     }
