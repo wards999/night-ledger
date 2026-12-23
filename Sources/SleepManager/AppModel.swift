@@ -81,7 +81,7 @@ final class AppModel {
         if options.bool(forKey: "example") { loadExample() } else { loadThisMac() }
 
         showsAdvanced = options.bool(forKey: "advanced")
-        if options.bool(forKey: "checkUpdates") { UpdateChecker.check() }
+        if options.bool(forKey: "checkUpdates") { Task { UpdateChecker.check() } } // Once the app has started.
 
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
