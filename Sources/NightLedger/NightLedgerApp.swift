@@ -18,6 +18,9 @@ struct NightLedgerApp: App {
         .defaultSize(width: 1080, height: 680)
         .defaultLaunchBehavior(.presented)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { UpdateChecker.check() }
+            }
             CommandGroup(after: .toolbar) {
                 Button("Refresh") { model.refresh() }.keyboardShortcut("r")
             }
@@ -62,6 +65,7 @@ private struct MenuContent: View {
             NSApp.activate()
         }
         Button("Check Again") { model.refresh() }
+        Button("Check for Updates…") { UpdateChecker.check() }
         Divider()
         Button("Quit Night Ledger") { NSApp.terminate(nil) }
     }

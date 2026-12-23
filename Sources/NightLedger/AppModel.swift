@@ -68,6 +68,8 @@ final class AppModel {
         refreshStatus()
         if options.bool(forKey: "example") { loadExample() } else { loadThisMac() }
 
+        if options.bool(forKey: "checkUpdates") { UpdateChecker.check() }
+
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }

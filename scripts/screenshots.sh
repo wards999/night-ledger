@@ -14,6 +14,7 @@ shoot() {
   sleep 1
 }
 shoot plain-launch
+shoot update-check --args -example YES -checkUpdates YES
 for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done

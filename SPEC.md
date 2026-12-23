@@ -113,7 +113,7 @@ Everything its product page and tutorial describe, in our own design and wording
 | Report for one night or all nights, copied or saved as plain text or Markdown | 2 |
 | Settings to check for each night's causes; one-click fixes follow in milestone 3 | 2 |
 
-Not copied: its licence key and online update check.
+Not copied: its licence key and daily update check. Ours checks for updates only when asked.
 
 Its page does not publish these rules, so they are ours:
 - A night starts at a lid-close sleep (`Clamshell Sleep` in the log) and ends at the next full wake. Background wakes in between belong to that night. [Mac test] for full wakes that happen with the lid still closed.
@@ -149,7 +149,7 @@ Native Swift and SwiftUI, in two parts:
 - **SleepCore:** parsers, wake rules, night grouping, battery maths. Plain Swift, no Mac-only frameworks. All unit tests live here.
 - **App:** menu bar item, main window, and thin readers that run `pmset` and call IOKit.
 
-**Privacy:** everything stays on the Mac. No network access or analytics. Logs name your apps and processes, so exports are previewed first.
+**Privacy:** everything stays on the Mac. No analytics. The only network use is Check for Updates, which asks GitHub for the release list when the user chooses it and sends nothing about the Mac's sleep. It never downloads or installs anything. Logs name your apps and processes, so exports are previewed first.
 
 **Resource use:** read on launch, on wake and when a window opens. No constant polling.
 
