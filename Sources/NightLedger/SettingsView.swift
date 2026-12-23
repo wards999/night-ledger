@@ -45,6 +45,8 @@ struct SettingsView: View {
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // Screenshots of the advanced settings need the end of the page.
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "advanced") ? .bottom : .top)
             Divider()
             bar
         }
@@ -158,7 +160,7 @@ private struct SettingControl: View {
         VStack(alignment: .leading, spacing: 3) {
             control.labelsHidden().accessibilityLabel(label)
             if model.pending[id] != nil {
-                Text("Now \(display(current))").font(.caption).foregroundStyle(.orange)
+                Text("Currently \(display(current))").font(.caption).foregroundStyle(.orange)
             } else if let undo = model.undoChanges.first(where: { $0.id == id }) {
                 Button("Undo to \(display(undo.to))") { model.want(id, undo.to) }
                     .buttonStyle(.link).font(.caption)
