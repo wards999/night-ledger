@@ -72,8 +72,11 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
 
   # A file that doesn't match its fingerprint must change nothing.
   offer "$(printf '0%.0s' {1..64})"
-  open -n "$installed" --args -example YES -checkUpdates YES -testInstall YES -updateFeed "file://$PWD/update/feed.json"
-  sleep 12; screencapture -x shots/update-refused.png || true
+  open -n --stderr "$PWD/update/refused.log" "$installed" --args -example YES -checkUpdates YES -testInstall YES -updateFeed "file://$PWD/update/feed.json"
+  for _ in $(seq 60); do grep -qs "didn't match the fingerprint" update/refused.log && break; sleep 1; done
+  sleep 2; screencapture -x shots/update-refused.png || true
+  sed 's/^/REFUSAL: /' update/refused.log
+  grep -q "didn't match the fingerprint" update/refused.log
   pkill -x SleepManager; sleep 1
   [ "$(version)" = "$before" ]
   echo "BAD UPDATE REFUSED: still $(version)"
@@ -86,7 +89,7 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
     [ "$(version 2>/dev/null)" = 99.0.0 ] && [ -n "$now" ] && [ "$now" != "$first" ] && break
     sleep 1
   done
-  screencapture -x shots/updated.png || true
+  sleep 10; screencapture -x shots/updated.png || true
   [ "$(version)" = 99.0.0 ]
   [ -n "$now" ]
   [ "$now" != "$first" ]

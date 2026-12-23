@@ -206,6 +206,7 @@ enum UpdateChecker {
     /// True if the first button was chosen.
     private static func alert(_ title: String, _ text: String, buttons: [String]) -> Bool {
         panel?.orderOut(nil)
+        note("\(title): \(text)")
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
@@ -214,7 +215,15 @@ enum UpdateChecker {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
+    /// Lets the build machines' tests see each step.
+    private static func note(_ text: String) {
+        #if SCREENSHOTS
+        FileHandle.standardError.write(Data("\(Date().formatted(.iso8601)) \(text)\n".utf8))
+        #endif
+    }
+
     private static func showProgress(_ text: String) {
+        note(text)
         if panel == nil {
             let label = NSTextField(labelWithString: text)
             label.frame = NSRect(x: 56, y: 22, width: 300, height: 20)

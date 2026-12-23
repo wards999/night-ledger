@@ -3,12 +3,12 @@ import XCTest
 
 final class UpdateTests: XCTestCase {
     private let current = AppVersion("0.2.1")!
-    private let hash = String(repeating: "ab", count: 32)
+    private let digest64 = String(repeating: "ab", count: 32)
 
     private func release(_ tag: String, draft: Bool = false, test: Bool = false, file: String? = nil,
                          url: String = "https://github.com/wards999/x/update.dmg", digest: String? = nil) -> String {
         let name = file ?? "SleepManager-\(tag.dropFirst()).dmg"
-        return #"{"tag_name":"\#(tag)","draft":\#(draft),"prerelease":\#(test),"assets":[{"name":"\#(name)","browser_download_url":"\#(url)","digest":\#(digest ?? "\"sha256:\(hash)\"")}]}"#
+        return #"{"tag_name":"\#(tag)","draft":\#(draft),"prerelease":\#(test),"assets":[{"name":"\#(name)","browser_download_url":"\#(url)","digest":\#(digest ?? "\"sha256:\(digest64)\"")}]}"#
     }
 
     private func evaluate(_ releases: String...) throws -> UpdateResult {
@@ -16,7 +16,7 @@ final class UpdateTests: XCTestCase {
     }
 
     private func update(_ version: String, test: Bool = false) -> UpdateResult {
-        .available(AvailableUpdate(version: version, isTest: test, url: URL(string: "https://github.com/wards999/x/update.dmg")!, sha256: hash))
+        .available(AvailableUpdate(version: version, isTest: test, url: URL(string: "https://github.com/wards999/x/update.dmg")!, sha256: digest64))
     }
 
     func testVersionOrder() {
@@ -45,7 +45,7 @@ final class UpdateTests: XCTestCase {
     /// Anything that can't be checked must never be installed.
     func testUncheckableFilesAreNeverOffered() throws {
         for bad in [release("v9.0.0", digest: "null"), release("v9.0.0", digest: "\"sha256:abc\""),
-                    release("v9.0.0", digest: "\"md5:\(hash)\""), release("v9.0.0", file: "Other-9.0.0.dmg"),
+                    release("v9.0.0", digest: "\"md5:\(digest64)\""), release("v9.0.0", file: "Other-9.0.0.dmg"),
                     release("v9.0.0", url: "https://example.com/update.dmg"),
                     release("v9.0.0", url: "http://github.com/wards999/x/update.dmg")] {
             XCTAssertEqual(try evaluate(bad), .upToDate, bad)
