@@ -51,12 +51,14 @@ final class AppModel {
     private var loadNumber = 0
 
     init() {
-        let arguments = CommandLine.arguments
-        if let index = arguments.firstIndex(of: "--section"), index + 1 < arguments.count {
-            section = Section.allCases.first { $0.rawValue.lowercased().hasPrefix(arguments[index + 1].lowercased()) } ?? .history
+        // For screenshots: `-section settings -example YES`. Written as defaults because
+        // macOS treats loose arguments as files to open, which stops the window appearing.
+        let options = UserDefaults.standard
+        if let name = options.string(forKey: "section") {
+            section = Section.allCases.first { $0.rawValue.lowercased().hasPrefix(name.lowercased()) } ?? .history
         }
         refreshStatus()
-        if arguments.contains("--example") { loadExample() } else { loadThisMac() }
+        if options.bool(forKey: "example") { loadExample() } else { loadThisMac() }
 
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in

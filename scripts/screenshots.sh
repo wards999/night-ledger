@@ -4,11 +4,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p shots
-for section in history awake settings scheduled; do
-  open -n "build/Night Ledger.app" --args --example --section "$section"
+shoot() {
+  local name="$1"; shift
+  open -n "build/Night Ledger.app" "$@"
   sleep 8
   pgrep -x NightLedger
-  screencapture -x "shots/$section.png" || echo "no screenshot for $section"
+  screencapture -x "shots/$name.png" || echo "no screenshot for $name"
   pkill -x NightLedger
   sleep 1
+}
+shoot plain-launch
+for section in history awake settings scheduled; do
+  shoot "$section" --args -example YES -section "$section"
 done

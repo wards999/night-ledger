@@ -16,6 +16,7 @@ struct NightLedgerApp: App {
             MainView(model: model)
         }
         .defaultSize(width: 1080, height: 680)
+        .defaultLaunchBehavior(.presented)
         .commands {
             CommandGroup(after: .toolbar) {
                 Button("Refresh") { model.refresh() }.keyboardShortcut("r")
