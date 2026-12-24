@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showWindow() {
-        MenuBarHint.hide()
+        MainActor.assumeIsolated { MenuBarHint.hide() }
         window.isOpen = true
         NSApp.setActivationPolicy(.regular)
         // macOS needs a moment to accept the change, or the window opens behind other apps.
@@ -99,7 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.setActivationPolicy(.accessory)
             let wasOpen = window.isOpen
             window.isOpen = false
-            if wasOpen { MenuBarHint.showOnce() }
+            if wasOpen { MainActor.assumeIsolated { MenuBarHint.showOnce() } }
         }
     }
 }
