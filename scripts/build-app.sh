@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version="${VERSION:-0.5.0}" # VERSION is only for trying an update on build machines.
+version="${VERSION:-0.6.0}" # VERSION is only for trying an update on build machines.
 flags=(-c release --arch "${ARCH:-arm64}")
 # Adds launch options that open test screens. Never used for the app people download.
 [ "${SCREENSHOTS:-}" = 1 ] && flags+=(-Xswiftc -DSCREENSHOTS)

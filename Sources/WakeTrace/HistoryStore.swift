@@ -28,7 +28,10 @@ enum HistoryStore {
         }
 
         // macOS shows seven days unless asked for everything, so ask once, on first use.
-        let text = try MacReader.pmset(exists ? ["-g", "log"] : ["-g", "log", "-all"])
+        var text = try MacReader.pmset(exists ? ["-g", "log"] : ["-g", "log", "-all"])
+        #if SCREENSHOTS
+        if let path = UserDefaults.standard.string(forKey: "testLog") { text = try String(contentsOfFile: path, encoding: .utf8) }
+        #endif
         let fresh = LogParser.parse(text)
         let merged = Archive.merge(stored: stored, fresh: fresh.entries)
 

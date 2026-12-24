@@ -43,26 +43,30 @@ struct LogStateView<Content: View>: View {
 
 struct NightsView: View {
     @Bindable var model: AppModel
-    @State private var selection: Night.ID?
+    @State private var selection: SleepCard.ID?
     @State private var report: ReportRequest?
 
     /// Newest first.
-    private var nights: [Night] { model.visibleNights.reversed() }
-    private var selected: Night? { nights.first { $0.id == selection } ?? nights.first }
-    private var hiddenCount: Int { model.nights.count - model.visibleNights.count }
+    private var cards: [SleepCard] { model.cards.reversed() }
+    /// Short sleeps not already shown on a "Woke straight away" card.
+    private var hiddenCount: Int {
+        model.showsShortSleeps ? 0 : model.nights.filter { $0.isShort && !$0.wokeStraightAway }.count
+    }
 
     var body: some View {
+        let cards = cards
+        let selected = cards.first { $0.id == selection } ?? cards.first
         VStack(spacing: 0) {
-            LogStateView(model: model, isEmpty: nights.isEmpty,
+            LogStateView(model: model, isEmpty: cards.isEmpty,
                          emptyText: hiddenCount > 0
                             ? "Only sleeps under an hour were found. Turn on short sleeps to see them."
                             : "Nights appear here once this Mac has slept. You can also open the example from the folder menu.") {
                 HStack(spacing: 0) {
                     ScrollView {
                         LazyVStack(spacing: 8) {
-                            ForEach(nights) { night in
-                                Button { selection = night.id } label: {
-                                    NightCard(night: night, isSelected: night.id == selected?.id)
+                            ForEach(cards) { card in
+                                Button { selection = card.id } label: {
+                                    CardLabel(card: card, isSelected: card.id == selected?.id)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -71,8 +75,13 @@ struct NightsView: View {
                     }
                     .frame(width: 310)
                     Divider()
-                    if let selected {
-                        NightDetail(night: selected, advice: model.advice(for: selected)) { model.review([$0]) }
+                    switch selected {
+                    case .night(let night): NightDetail(night: night, advice: model.advice(for: night)) { model.review([$0]) }
+                    case .awake(let period): AwakeDetail(period: period, neverSleeps: model.source == .thisMac && model.neverSleepsByItself) {
+                        model.section = .settings
+                    }
+                    case .instant(let wakes): InstantDetail(wakes: wakes)
+                    case nil: EmptyView()
                     }
                 }
             }
@@ -84,7 +93,7 @@ struct NightsView: View {
                 if let warning = model.archiveWarning {
                     Label(warning, systemImage: "exclamationmark.triangle")
                 } else {
-                    Text("\(nights.count) shown" + (hiddenCount > 0 ? ", \(hiddenCount) short hidden" : ""))
+                    Text("\(cards.count) shown" + (hiddenCount > 0 ? ", \(hiddenCount) short hidden" : ""))
                 }
             }
             .font(.callout)
@@ -96,20 +105,46 @@ struct NightsView: View {
         .navigationSubtitle(model.source.label)
         .toolbar {
             Menu("Report", systemImage: "square.and.arrow.up") {
-                Button("This Night…") { selected.map { report = ReportRequest(nights: [$0]) } }
-                Button("All Nights Shown…") { report = ReportRequest(nights: nights) }
+                Button("This Night…") { selected.map { report = ReportRequest(cards: [$0]) } }
+                Button("All Nights Shown…") { report = ReportRequest(cards: cards) }
             }
-            .disabled(nights.isEmpty)
+            .disabled(cards.isEmpty)
             .help("Copy or save a report")
         }
-        .sheet(item: $report) { ReportSheet(nights: $0.nights, advice: model.advice) }
+        .sheet(item: $report) { ReportSheet(cards: $0.cards, advice: model.advice) }
         .onChange(of: model.source) { selection = nil }
+        #if SCREENSHOTS
+        .onChange(of: model.isLoading) {
+            if let kind = UserDefaults.standard.string(forKey: "card") { selection = cards.first { $0.id.hasPrefix(kind) }?.id }
+        }
+        #endif
+    }
+}
+
+private struct CardLabel: View {
+    let card: SleepCard
+    let isSelected: Bool
+
+    var body: some View {
+        Group {
+            switch card {
+            case .night(let night): NightCard(night: night)
+            case .awake(let period): AwakeCard(period: period)
+            case .instant(let wakes): InstantCard(wakes: wakes)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(isSelected ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.quaternary.opacity(0.4)),
+                    in: .rect(cornerRadius: 10))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
 private struct NightCard: View {
     let night: Night
-    let isSelected: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -130,13 +165,6 @@ private struct NightCard: View {
             .font(.callout)
             .foregroundStyle(.secondary)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isSelected ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.quaternary.opacity(0.4)),
-                    in: .rect(cornerRadius: 10))
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -158,11 +186,7 @@ private struct RatingBadge: View {
 
     var body: some View {
         if let rating = night.rating {
-            Text("\(rating.rawValue) drain")
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 8).padding(.vertical, 2)
-                .background(rating.color.opacity(0.2), in: .capsule)
-                .help(DrainRating.explanation)
+            Badge("\(rating.rawValue) drain", rating.color).help(DrainRating.explanation)
         }
     }
 }
@@ -260,11 +284,12 @@ private struct NightDetail: View {
         .id(night.id)
     }
 
-    private func group(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline)
-            content()
-        }
+}
+
+private func group(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+        Text(title).font(.headline)
+        content()
     }
 }
 
@@ -306,10 +331,7 @@ struct RepeatsView: View {
                             HStack {
                                 Text(item.tally.cause.title).font(.headline)
                                 if item.isRepeatOffender {
-                                    Text("Repeat offender")
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 8).padding(.vertical, 2)
-                                        .background(.orange.opacity(0.2), in: .capsule)
+                                    Badge("Repeat offender", .orange)
                                         .help("Seen on at least three nights, and on at least half of them.")
                                 }
                             }

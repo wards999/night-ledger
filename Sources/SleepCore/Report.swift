@@ -22,13 +22,17 @@ public struct ReportWriter {
     }
 
     /// `advice` supplies the settings to check for each night.
-    public func write(_ nights: [Night], advice: (Night) -> [Suggestion]) -> String {
+    public func write(_ cards: [SleepCard], advice: (Night) -> [Suggestion]) -> String {
         var lines = [heading("Sleep report", level: 1), ""]
-        if nights.isEmpty { lines.append("No nights to report.") }
-        for night in nights {
-            lines += section(night, advice: advice(night)) + [""]
+        if cards.isEmpty { lines.append("No nights to report.") }
+        for card in cards {
+            switch card {
+            case .night(let night): lines += section(night, advice: advice(night)) + [""]
+            case .awake(let period): lines += section(period) + [""]
+            case .instant(let wakes): lines += section(wakes) + [""]
+            }
         }
-        if nights.contains(where: { $0.rating != nil }) {
+        if cards.contains(where: { if case .night(let night) = $0 { night.rating != nil } else { false } }) {
             lines.append("Battery ratings: " + DrainRating.explanation)
         }
         return lines.joined(separator: "\n").trimmingCharacters(in: .newlines) + "\n"
@@ -55,6 +59,20 @@ public struct ReportWriter {
             lines += advice.map { item(escape("\($0.title): \($0.detail)")) }
         }
         return lines
+    }
+
+    private func section(_ period: AwakePeriod) -> [String] {
+        [heading("\(dates.string(from: period.start)): didn't sleep", level: 2), "",
+         item("Screen off but Mac awake: \(times.string(from: period.start)) to \(times.string(from: period.end)) (\(Self.duration(period.seconds)))")]
+            + (period.holders.isEmpty ? [item("Kept awake by: nothing recorded")]
+               : period.holders.map { item(escape("Kept awake by \($0.process) for \(Self.duration($0.seconds)): \($0.explanation)")) })
+    }
+
+    private func section(_ wakes: InstantWakes) -> [String] {
+        [heading("\(dates.string(from: wakes.start)): woke straight away", level: 2), ""]
+            + wakes.sleeps.map { sleep in
+                item(escape("Slept at \(times.string(from: sleep.start)), awake again \(Self.duration(Int(sleep.end?.timeIntervalSince(sleep.start) ?? 0))) later: \(sleep.events.last?.cause.title ?? "")"))
+            }
     }
 
     public static func battery(_ night: Night) -> String {

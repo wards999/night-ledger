@@ -4,11 +4,13 @@ A Mac app that shows why your Mac woke up and what is keeping it awake. Requires
 
 It was called Night Ledger up to version 0.4. Saved history and settings carry over.
 
-**Status: early version 0.5.** It changes a setting only after you review the change and enter your Mac password. It uses the network only when you choose Check for Updates.
+**Status: early version 0.6.** It changes a setting only after you review the change and enter your Mac password. It uses the network only when you choose Check for Updates.
 
 **[Download the newest version](https://github.com/wards999/wake-trace/releases)**, open the disk image and drag Wake Trace onto Applications.
 
 - A card for each night: battery lost, drain rating, background wakes, causes and settings to check
+- A "Didn't sleep" card when the screen was off for an hour or more but the Mac stayed awake, naming the apps responsible
+- A "Woke straight away" card when sleep ended by itself within a minute, with what ended it
 - Repeat causes across nights
 - Reports as plain text or Markdown, shown to you before you copy or save them
 - Sleep and wake history with plain-English causes, filters and search

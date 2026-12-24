@@ -20,8 +20,10 @@ public enum Archive {
 
     static let keptDomains: Set = ["Sleep", "Wake", "DarkWake", "Failure", "Wake Requests", "WakeDetails", "Start"]
 
+    /// Sleeps and wakes, and the few lines that explain a night without sleep.
     public static func worthKeeping(_ entries: [LogEntry]) -> [LogEntry] {
-        entries.filter { keptDomains.contains($0.domain) }
+        let awake = AwakeBuilder.linesToKeep(in: entries)
+        return entries.enumerated().filter { keptDomains.contains($1.domain) || awake.contains($0) }.map(\.element)
     }
 
     private struct Key: Hashable {
@@ -44,9 +46,11 @@ public enum Archive {
         guard let earliest = fresh.map(\.date).min() else { return stored }
         let freshKeys = Set(fresh.map(Key.init))
         let kept = stored.filter { $0.date < earliest || !freshKeys.contains(Key($0)) }
-        return (kept + fresh).enumerated()
+        let all = (kept + fresh).enumerated()
             .sorted { ($0.element.date, $0.offset) < ($1.element.date, $1.offset) }
             .map(\.element)
+        // Again, because a request saved earlier may have a newer line now.
+        return worthKeeping(all)
     }
 
     public static func encode(_ entries: [LogEntry]) throws -> Data { try JSONEncoder().encode(entries) }

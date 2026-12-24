@@ -41,6 +41,8 @@ final class AppModel {
     private(set) var history = SleepHistory()
     /// Oldest first.
     private(set) var nights: [Night] = []
+    private(set) var awakePeriods: [AwakePeriod] = []
+    private(set) var instantWakes: [InstantWakes] = []
     var showsShortSleeps = false
     private(set) var archiveWarning: String?
     private(set) var source = HistorySource.thisMac
@@ -88,9 +90,34 @@ final class AppModel {
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        // A Mac that never slept sends no wake, so also look when its screen comes on after an hour.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.screenOff = Date() }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.screenCameOn() }
+        }
+    }
+
+    private var screenOff: Date?
+    private var lastRead = Date.distantPast
+
+    private func screenCameOn() {
+        guard let off = screenOff, -off.timeIntervalSinceNow >= AwakePeriod.shortest else { return }
+        screenOff = nil
+        Task {
+            // Gives macOS time to write its log, and skips this if waking has just read it.
+            try? await Task.sleep(for: .seconds(5))
+            if -lastRead.timeIntervalSinceNow > 60 { refresh() }
+        }
     }
 
     var visibleNights: [Night] { showsShortSleeps ? nights : nights.filter { !$0.isShort } }
+
+    /// Oldest first.
+    var cards: [SleepCard] { SleepCard.all(nights: visibleNights, awake: awakePeriods, instant: instantWakes) }
 
     /// Current settings are only quoted for this Mac's own log.
     func advice(for night: Night) -> [Suggestion] {
@@ -203,20 +230,22 @@ final class AppModel {
         let number = loadNumber
         isLoading = true
         historyError = nil
-        if source != newSource { (history, nights) = (SleepHistory(), []) }
+        if source != newSource { (history, nights, awakePeriods, instantWakes) = (SleepHistory(), [], [], []) }
         source = newSource
+        if newSource == .thisMac { lastRead = Date() }
         Task {
             let result = await Task.detached {
                 Result {
                     let (log, warning) = try read()
                     let history = HistoryBuilder.build(from: log)
-                    return (history, NightBuilder.nights(in: history), warning)
+                    let nights = NightBuilder.nights(in: history)
+                    return (history, nights, AwakeBuilder.periods(in: log.entries), InstantWakes.find(in: nights), warning)
                 }
             }.value
             guard number == loadNumber else { return }
             isLoading = false
             switch result {
-            case .success(let loaded): (history, nights, archiveWarning) = loaded
+            case .success(let loaded): (history, nights, awakePeriods, instantWakes, archiveWarning) = loaded
             case .failure(let error): historyError = error.localizedDescription
             }
         }

@@ -15,7 +15,7 @@ jobs:
   # so everything else runs on Intel ones and can finish without them.
   apple-silicon:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Test
@@ -28,6 +28,8 @@ jobs:
           mkdir update && mv build/*.dmg update/
           SCREENSHOTS=1 bash scripts/build-app.sh
           bash scripts/screenshots.sh
+      - name: Measure idle use
+        run: bash scripts/idle.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -35,7 +37,7 @@ jobs:
           path: shots
   test:
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Test
@@ -44,7 +46,7 @@ jobs:
           WAKE_TRACE_CHANGE_SETTINGS: "1" # A throwaway machine, so really change and undo.
   app:
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Build Apple Silicon app
@@ -55,7 +57,7 @@ jobs:
           path: build/*.dmg
   screenshots:
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Build and launch
@@ -64,6 +66,8 @@ jobs:
           mkdir update && mv build/*.dmg update/
           SCREENSHOTS=1 ARCH=x86_64 bash scripts/build-app.sh
           bash scripts/screenshots.sh
+      - name: Measure idle use
+        run: bash scripts/idle.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -15,14 +15,14 @@ final class NightTests: XCTestCase {
     }
 
     func testExampleNights() {
-        XCTAssertEqual(example.count, 4)
-        XCTAssertEqual(example.map(\.isLidClose), [true, false, true, true])
+        XCTAssertEqual(example.count, 6)
+        XCTAssertEqual(example.map(\.isLidClose), [true, false, true, true, false, false])
         XCTAssertEqual(example[0].battery, .drained(from: 91, to: 76))
         XCTAssertEqual(example[0].backgroundWakes.count, 4)
         XCTAssertEqual(example[0].secondsAwake, 85)
         XCTAssertEqual(example[1].battery, .onMains)
         XCTAssertNil(example[1].rating)
-        XCTAssertEqual(example.map(\.rating), [.medium, nil, .high, .low])
+        XCTAssertEqual(example.map(\.rating), [.medium, nil, .high, .low, nil, nil])
         XCTAssertEqual(example[2].percentPerHour!, 2.25, accuracy: 0.001)
         XCTAssertEqual(example[2].causes.first?.cause.title, "Bluetooth device")
         XCTAssertEqual(example[2].causes.first?.wakes, 2)
@@ -123,7 +123,7 @@ final class NightTests: XCTestCase {
 
     private func report(_ format: ReportFormat, _ nights: [Night]) -> String {
         ReportWriter(format: format, timeZone: TimeZone(identifier: "UTC")!, locale: Locale(identifier: "en_GB"))
-            .write(nights) { Advice.suggestions(for: $0, profile: nil) }
+            .write(nights.map(SleepCard.night)) { Advice.suggestions(for: $0, profile: nil) }
     }
 
     func testMarkdownReport() {

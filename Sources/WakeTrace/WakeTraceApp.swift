@@ -111,6 +111,10 @@ private struct MenuPanel: View {
                 Button("Check Again", systemImage: "arrow.clockwise") { model.refresh() }
                     .labelStyle(.iconOnly).buttonStyle(.borderless).help("Read this Mac again")
             }
+            if let period = model.awakePeriods.last, period.end > model.visibleNights.last?.start ?? .distantPast {
+                row("exclamationmark.triangle", "Didn't sleep",
+                    ["\(period.title), \(period.timeRange)", period.keptAwakeBy])
+            }
             if let night = model.visibleNights.last {
                 row("moon.zzz", model.source == .thisMac ? "Last sleep" : "Last sleep (\(model.source.label))",
                     [night.timeRange, NightText.battery(night), NightText.wakes(night.backgroundWakes.count)])

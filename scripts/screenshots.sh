@@ -165,6 +165,8 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   login after-update
 fi
 
+shoot night-card --args -example YES -card night
+shoot instant-card --args -example YES -card instant
 for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done

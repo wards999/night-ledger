@@ -29,7 +29,8 @@ public struct Blocker: Identifiable, Equatable, Sendable {
     /// Nil for requests that don't stop sleep, such as "the user is active".
     public static func effect(of type: String) -> Effect? {
         switch type {
-        case "PreventUserIdleSystemSleep", "PreventSystemSleep", "NoIdleSleepAssertion": .system
+        case "PreventUserIdleSystemSleep", "PreventSystemSleep", "NoIdleSleepAssertion", "DenySystemSleep",
+             "InternalPreventSleep", "NetworkClientActive", "SystemIsActive": .system
         case "PreventUserIdleDisplaySleep", "NoDisplaySleepAssertion": .display
         default: nil
         }
