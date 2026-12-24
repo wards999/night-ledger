@@ -39,16 +39,10 @@ public enum ExternalDrives {
         }
     }
 
-    /// Returns false if the drive is still in use after a few seconds. macOS can refuse at first
-    /// while it finishes something of its own, so this keeps asking.
-    public static func unmount(_ volume: Volume) -> Bool {
-        let deadline = Date().addingTimeInterval(6)
-        while true {
-            let left = deadline.timeIntervalSinceNow
-            guard left > 0 else { return false }
-            if diskutil(["unmount", volume.path], limit: left) { return true }
-            Thread.sleep(forTimeInterval: 0.5)
-        }
+    /// Returns false if the drive is in use, or hasn't gone by the limit. It may still go later:
+    /// the first disconnect after the Mac starts can take 10 seconds.
+    public static func unmount(_ volume: Volume, limit: TimeInterval) -> Bool {
+        diskutil(["unmount", volume.path], limit: limit)
     }
     public static func mount(_ volume: Volume) -> Bool { diskutil(["mount", volume.uuid], limit: 15) }
 
@@ -61,11 +55,8 @@ public enum ExternalDrives {
         guard (try? process.run()) != nil else { return false }
         let deadline = Date().addingTimeInterval(limit)
         while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
-        if process.isRunning {
-            process.terminate()
-            return false
-        }
-        return process.terminationStatus == 0
+        // Left to finish, because stopping it halfway can leave the drive stuck.
+        return !process.isRunning && process.terminationStatus == 0
     }
 }
 #endif

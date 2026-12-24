@@ -169,12 +169,14 @@ final class LiveTests: XCTestCase {
         let volume = try XCTUnwrap(drive())
 
         let open = try XCTUnwrap(FileHandle(forReadingAtPath: file))
-        XCTAssertFalse(ExternalDrives.unmount(volume), "A drive in use must stay")
+        let began = Date()
+        XCTAssertFalse(ExternalDrives.unmount(volume, limit: 60), "A drive in use must stay")
+        print("LIVE unmount in use: refused after \(Date().timeIntervalSince(began)) s")
         XCTAssertNotNil(drive())
         try open.close()
 
         let start = Date()
-        let isGone = ExternalDrives.unmount(volume)
+        let isGone = ExternalDrives.unmount(volume, limit: 60)
         print("LIVE unmount: \(isGone) after \(Date().timeIntervalSince(start)) s")
         if !isGone {
             // Still a failure, but show who refuses and whether it ever stops.

@@ -83,13 +83,13 @@ final class SleepActions {
     private func beforeSleep() {
         driveTask?.cancel()
         if drivesOff {
-            // macOS waits up to 30 seconds for an app before sleeping, so stop well short.
-            let deadline = Date().addingTimeInterval(15)
+            // macOS waits up to 30 seconds for an app before sleeping, so stop short.
+            let deadline = Date().addingTimeInterval(20)
             for drive in ExternalDrives.mounted() where Date() < deadline {
                 drivesOwed = drivesOwed.filter { $0.uuid != drive.uuid } + [drive]
                 // Still remembered if this fails, because a slow disconnect can finish later.
                 // A drive that stayed connected needs nothing doing on wake.
-                _ = ExternalDrives.unmount(drive)
+                _ = ExternalDrives.unmount(drive, limit: deadline.timeIntervalSinceNow)
             }
         }
         if wifiOff { wifi.beforeSleep() }
