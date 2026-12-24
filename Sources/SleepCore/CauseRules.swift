@@ -76,6 +76,9 @@ public enum CauseRules {
              "The network hardware woke the Mac. On many Macs one chip handles both Wi-Fi and Bluetooth, so either is possible."),
         rule(["usb", "xhc"], .power, "USB device", "Something connected by USB woke the Mac."),
         rule(["rtc", "alarm"], .timer, "Timer", "A scheduled timer woke the Mac."),
+        // Apple doesn't document this one. AOP is the always-on processor, SPU its sensor side.
+        rule(["aop.outboxnotempty", "spu_queue_overflow"], .system, "Sensor chip had data waiting",
+             "A small chip stays on during sleep to watch the Mac's sensors. It appears to have run out of room for its readings and woken the Mac to collect them. Other Apple Silicon Macs do this too. Apple doesn't explain it, and no setting is known to stop it."),
     ]
 
     public static func explain(_ raw: String?, kind: EventKind) -> Cause {
@@ -93,6 +96,6 @@ public enum CauseRules {
             return rule.cause
         }
         return Cause(category: .unknown, title: "Unknown reason",
-                     explanation: "macOS recorded a hardware or system code with no public meaning. Select the event in History to see the original text.")
+                     explanation: "macOS recorded a code that Wake Trace doesn't recognise. History shows the original text.")
     }
 }

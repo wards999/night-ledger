@@ -54,6 +54,16 @@ final class LogTests: XCTestCase {
         XCTAssertEqual(CauseRules.explain("smc.sysState.Wake wifibt", kind: .darkWake).category, .network)
     }
 
+    func testSensorChipWake() throws {
+        let wake = try event("2026-12-24 08:48:32 +0000 DarkWake            \tDarkWake from Deep Idle [CDN] : due to AOP.OutboxNotEmpty AOP.MBIEndpoint.40 spu_queue_overflow_ep40/ Using BATT (Charge:60%) 6 secs")
+        XCTAssertEqual(wake.kind, .darkWake)
+        XCTAssertEqual(wake.cause.category, .system)
+        XCTAssertEqual(wake.cause.title, "Sensor chip had data waiting")
+        XCTAssertEqual(wake.duration, 6)
+        // A clearer reason on the same line still wins.
+        XCTAssertEqual(CauseRules.explain("AOP.OutboxNotEmpty lidopen", kind: .fullWake).title, "Lid opened")
+    }
+
     func testUnknownCauseIsKept() throws {
         let wake = try event("2026-02-01 08:00:00 +0000 DarkWake            \tDarkWake from Deep Idle [CDNP] : due to brand.new.thing Using BATT (Charge:55%) 3 secs")
         XCTAssertEqual(wake.cause.category, .unknown)
