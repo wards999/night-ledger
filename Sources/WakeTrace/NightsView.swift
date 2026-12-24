@@ -43,7 +43,6 @@ struct LogStateView<Content: View>: View {
 
 struct NightsView: View {
     @Bindable var model: AppModel
-    @State private var selection: SleepCard.ID?
     @State private var report: ReportRequest?
 
     /// Newest first.
@@ -56,17 +55,21 @@ struct NightsView: View {
     var body: some View {
         let cards = cards
         let changes = model.changes(before: cards.reversed())
-        let selected = cards.first { $0.id == selection } ?? cards.first
+        let selected = cards.first { $0.id == model.selectedCard } ?? cards.first
         VStack(spacing: 0) {
+            if let health = model.health {
+                HealthBanner(health: health) { model.show($0) }.padding(12)
+                Divider()
+            }
             LogStateView(model: model, isEmpty: cards.isEmpty,
                          emptyText: hiddenCount > 0
                             ? "Only sleeps under an hour were found. Turn on short sleeps to see them."
                             : "Nights appear here once this Mac has slept. You can also open the example from the folder menu.") {
                 HStack(spacing: 0) {
-                    ScrollView {
+                    ScrollViewReader { list in ScrollView {
                         LazyVStack(spacing: 8) {
                             ForEach(cards) { card in
-                                Button { selection = card.id } label: {
+                                Button { model.selectedCard = card.id } label: {
                                     CardLabel(card: card, isSelected: card.id == selected?.id, usual: model.usual,
                                               changes: changes[card.id]?.count ?? 0)
                                 }
@@ -74,6 +77,8 @@ struct NightsView: View {
                             }
                         }
                         .padding(12)
+                    }
+                    .onChange(of: model.selectedCard) { if let card = model.selectedCard { list.scrollTo(card) } }
                     }
                     .frame(width: 310)
                     Divider()
@@ -116,10 +121,10 @@ struct NightsView: View {
             .help("Copy or save a report")
         }
         .sheet(item: $report) { ReportSheet(cards: $0.cards, usual: model.usual, changes: $0.changes, advice: model.advice) }
-        .onChange(of: model.source) { selection = nil }
+        .onChange(of: model.source) { model.selectedCard = nil }
         #if SCREENSHOTS
         .onChange(of: model.isLoading) {
-            if let kind = UserDefaults.standard.string(forKey: "card") { selection = cards.first { $0.id.hasPrefix(kind) }?.id }
+            if let kind = UserDefaults.standard.string(forKey: "card") { model.selectedCard = cards.first { $0.id.hasPrefix(kind) }?.id }
         }
         #endif
     }

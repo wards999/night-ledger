@@ -23,7 +23,7 @@ struct SettingsView: View {
                     if model.settings.sleepDisabled {
                         Label("Sleep is switched off completely on this Mac.", systemImage: "exclamationmark.triangle")
                     }
-                    Text("Only settings this Mac reports are listed. Nothing changes until you review it and enter your password.")
+                    Text("If your Mac is sleeping normally, leave these alone. Only settings this Mac reports are listed. Nothing changes until you review it and enter your password.")
                         .foregroundStyle(.secondary)
                     ForEach(EditableSettings.Group.allCases.filter { $0 != .advanced }, id: \.self) { group($0) }
                     WhileAsleepView(model: model)

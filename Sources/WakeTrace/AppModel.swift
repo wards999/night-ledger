@@ -51,6 +51,8 @@ final class AppModel {
     private(set) var backupError: String?
     var isShowingChanges = false
     var showsShortSleeps = false
+    /// Nil shows the newest.
+    var selectedCard: SleepCard.ID?
     private(set) var archiveWarning: String?
     private(set) var source = HistorySource.thisMac
     private(set) var isLoading = false
@@ -195,6 +197,18 @@ final class AppModel {
 
     /// Oldest first.
     var cards: [SleepCard] { SleepCard.all(nights: visibleNights, awake: awakePeriods, instant: instantWakes) }
+
+    /// Nil until a log has been read.
+    var health: HealthCheck? {
+        guard historyError == nil, !(isLoading && history.events.isEmpty) else { return nil }
+        return HealthCheck.check(nights: nights, awake: awakePeriods, instant: instantWakes,
+                                 ignoringAwake: source == .thisMac && neverSleepsByItself)
+    }
+
+    func show(_ card: SleepCard.ID) {
+        section = .nights
+        selectedCard = card
+    }
 
     /// Current settings are only quoted for this Mac's own log.
     func advice(for night: Night) -> [Suggestion] {

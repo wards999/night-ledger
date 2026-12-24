@@ -1,6 +1,8 @@
 # Wake Trace
 
-A Mac app that shows why your Mac woke up and what is keeping it awake. Requires an Apple Silicon Mac (M1 or later) with macOS 26 or later.
+A sleep health check for your Mac. It shows how each night went, why your Mac woke up and what kept it awake.
+
+macOS manages sleep well by itself, so this is for finding out what is wrong when it doesn't. If your Mac is sleeping normally, you don't need to change anything. Requires an Apple Silicon Mac (M1 or later) with macOS 26 or later.
 
 It was called Night Ledger up to version 0.4. Saved history and settings carry over.
 
@@ -8,6 +10,7 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 
 **[Download the newest version](https://github.com/wards999/wake-trace/releases)**, then follow [Install](#install). To take it off again, see [Uninstall](#uninstall).
 
+- Coming in 0.6: one plain verdict on your last seven nights, such as "Sleeping normally", with the night that explains any problem
 - A card for each night: battery lost, drain rating, background wakes, causes and settings to check
 - Coming in 0.6: a "Didn't sleep" card when the screen was off for an hour or more but the Mac stayed awake, naming the apps responsible
 - Coming in 0.6: a "Woke straight away" card when sleep ended by itself within a minute, with what ended it
