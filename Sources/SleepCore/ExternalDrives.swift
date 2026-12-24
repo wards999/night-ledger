@@ -55,7 +55,7 @@ public enum ExternalDrives {
         guard (try? process.run()) != nil else { return false }
         let deadline = Date().addingTimeInterval(limit)
         while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
-        // Left to finish, because stopping it halfway can leave the drive stuck.
+        // Left to finish: macOS carries on with the request even if diskutil is stopped.
         return !process.isRunning && process.terminationStatus == 0
     }
 }
