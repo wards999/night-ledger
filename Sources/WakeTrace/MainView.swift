@@ -13,6 +13,13 @@ struct MainView: View {
                     Label(section.rawValue, systemImage: section.icon).tag(section)
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                Button("Close to Menu Bar", systemImage: "menubar.arrow.up.rectangle") { AppDelegate.closeToMenuBar() }
+                    .buttonStyle(.borderless)
+                    .help("Closes this window. Wake Trace keeps running in the menu bar.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+            }
             .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 240)
         } detail: {
             switch model.section ?? .nights {

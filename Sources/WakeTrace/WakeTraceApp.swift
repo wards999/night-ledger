@@ -55,9 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if UserDefaults.standard.bool(forKey: "testClose") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
-                NSApp.windows.filter { $0.styleMask.contains(.closable) }.forEach { $0.performClose(nil) }
-            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { Self.closeToMenuBar() }
         }
         #endif
     }
@@ -70,7 +68,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// The same as the window's red button.
+    static func closeToMenuBar() {
+        NSApp.windows.filter { $0.styleMask.contains(.closable) }.forEach { $0.performClose(nil) }
+    }
+
     func showWindow() {
+        MenuBarHint.hide()
         window.isOpen = true
         NSApp.setActivationPolicy(.regular)
         // macOS needs a moment to accept the change, or the window opens behind other apps.
@@ -89,11 +93,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func leaveDockIfNoWindow() {
-        // Only the main window can be closed. The Updates message has no close button.
+        // Only the main window can be closed. The messages have no close button.
         let isOpen = NSApp.windows.contains { $0.styleMask.contains(.closable) && ($0.isVisible || $0.isMiniaturized) }
         if !isOpen {
             NSApp.setActivationPolicy(.accessory)
+            let wasOpen = window.isOpen
             window.isOpen = false
+            if wasOpen { MenuBarHint.showOnce() }
         }
     }
 }

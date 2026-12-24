@@ -40,6 +40,6 @@ run() { # what, options
 run "menu bar, short log" -atLogin YES
 run "menu bar, big log" -atLogin YES -testLog "$log"
 run "window open, big log" -testLog "$log"
-run "window opened and closed, short log" -testClose YES
-run "window opened and closed, big log" -testLog "$log" -testClose YES
+run "window opened and closed, short log" -testClose YES -toldAboutMenuBar YES
+run "window opened and closed, big log" -testLog "$log" -testClose YES -toldAboutMenuBar YES
 rm -f "$saved" "$log"
