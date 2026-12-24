@@ -28,7 +28,7 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 - Check for Updates, in Settings, the Wake Trace menu and the menu bar item: asks GitHub for the list of releases. If there is a newer one, Update Now downloads it, checks it against the SHA-256 fingerprint GitHub publishes, replaces the app and reopens it. Nothing is checked or installed unless you ask
 - Open a saved log (`pmset -g log > sleep.txt`), or try the example data
 
-The app keeps its own copy of this Mac's sleep history, because macOS normally shows only seven days. It stays on your Mac, in `~/Library/Application Support/Wake Trace/history.json`. Nights are only added while the app is running or when you open it, so open it at least weekly. Delete that file to forget the saved history.
+The app keeps its own copy of this Mac's sleep history, because macOS normally shows only seven days. From 0.6 it keeps full detail for a year, and one line for each older night. It stays on your Mac, in `~/Library/Application Support/Wake Trace/history.json`. Nights are only added while the app is running or when you open it, so open it at least weekly. Delete that file to forget the saved history.
 
 It reads Apple's undocumented `pmset` log, so a macOS update may change what it can understand. Lines it can't place are counted, not hidden.
 

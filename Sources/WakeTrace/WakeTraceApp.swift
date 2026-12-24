@@ -5,8 +5,13 @@ import SleepCore
 @Observable
 final class WindowState {
     var isOpen = false {
-        didSet { if oldValue, !isOpen { Memory.giveBack() } }
+        didSet {
+            guard isOpen != oldValue else { return }
+            changed(isOpen)
+            if !isOpen { Memory.giveBack() }
+        }
     }
+    @ObservationIgnored var changed: (Bool) -> Void = { _ in }
 }
 
 enum Memory {
@@ -94,6 +99,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
+enum Main {
+    @MainActor static func main() {
+        if !HistoryStore.runAsHelperIfAsked() { WakeTraceApp.main() }
+    }
+}
+
 struct WakeTraceApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
@@ -101,6 +112,10 @@ struct WakeTraceApp: App {
 
     var body: some Scene {
         let _ = delegate.openWindow = { openWindow(id: "main") }
+        let _ = delegate.window.changed = { [model] isOpen in
+            // Not during the change itself, which can be part of drawing the window.
+            DispatchQueue.main.async { model.windowChanged(isOpen: isOpen) }
+        }
         Window("Wake Trace", id: "main") {
             WindowContent(model: model, window: delegate.window)
         }

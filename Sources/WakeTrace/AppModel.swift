@@ -43,6 +43,8 @@ final class AppModel {
     private(set) var nights: [Night] = []
     private(set) var awakePeriods: [AwakePeriod] = []
     private(set) var instantWakes: [InstantWakes] = []
+    /// Nights over a year old, oldest first. Only while the window is open.
+    private(set) var olderNights: [OldNight] = []
     /// What is normal for this Mac, for each night that has earlier ones to compare with.
     private(set) var usual: [Int: Usual] = [:]
     /// Nil if the saved one couldn't be read. It is then left alone, not overwritten.
@@ -306,47 +308,60 @@ final class AppModel {
         if source == .thisMac { loadThisMac() }
     }
 
-    func loadThisMac() {
-        load(.thisMac) { try HistoryStore.update() }
+    func loadThisMac() { loadThisMac(asksMacOS: true) }
+
+    private func loadThisMac(asksMacOS: Bool) {
+        let scope = HistoryStore.Scope(everything: isWindowOpen, asksMacOS: asksMacOS)
+        load(.thisMac) { try HistoryStore.read(scope) }
+    }
+
+    private var isWindowOpen = false
+
+    /// The menu bar needs only recent nights, so the rest is held only while the window is open.
+    func windowChanged(isOpen: Bool) {
+        isWindowOpen = isOpen
+        // Closing only lets go of older nights, so what is saved will do.
+        if source == .thisMac { loadThisMac(asksMacOS: isOpen) }
     }
 
     func loadExample() {
-        load(.example) { (LogParser.parse(ExampleLog.text), nil) }
+        load(.example) { LogReading(entries: LogParser.parse(ExampleLog.text).entries) }
     }
 
     func open(_ url: URL) {
         load(.file(url.lastPathComponent)) {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            return (LogParser.parse(String(decoding: try Data(contentsOf: url), as: UTF8.self)), nil)
+            let log = LogParser.parse(String(decoding: try Data(contentsOf: url), as: UTF8.self))
+            return LogReading(entries: log.entries, unrecognised: log.unrecognised)
         }
     }
 
     func fileFailed(_ error: Error) { historyError = error.localizedDescription }
 
-    private func load(_ newSource: HistorySource, read: @escaping @Sendable () throws -> (log: ParsedLog, warning: String?)) {
+    private func load(_ newSource: HistorySource, read: @escaping @Sendable () throws -> LogReading) {
         loadNumber += 1
         let number = loadNumber
         isLoading = true
         historyError = nil
-        if source != newSource { (history, nights, awakePeriods, instantWakes, usual) = (SleepHistory(), [], [], [], [:]) }
+        if source != newSource { (history, nights, awakePeriods, instantWakes, usual, olderNights) = (SleepHistory(), [], [], [], [:], []) }
         source = newSource
         if newSource == .thisMac { lastRead = Date() }
         Task {
             let result = await Task.detached {
                 Result {
-                    let (log, warning) = try read()
-                    let history = HistoryBuilder.build(from: log)
+                    let log = try read()
+                    let history = HistoryBuilder.build(from: ParsedLog(entries: log.entries, unrecognised: log.unrecognised))
                     let nights = NightBuilder.nights(in: history)
                     return (history, nights, AwakeBuilder.periods(in: log.entries), InstantWakes.find(in: nights),
-                            Usual.find(in: nights), warning)
+                            Usual.find(in: nights), log.older, log.warning)
                 }
             }.value
             Memory.giveBack() // The log can be large.
             guard number == loadNumber else { return }
             isLoading = false
             switch result {
-            case .success(let loaded): (history, nights, awakePeriods, instantWakes, usual, archiveWarning) = loaded
+            case .success(let loaded): (history, nights, awakePeriods, instantWakes, usual, olderNights, archiveWarning) = loaded
             case .failure(let error): historyError = error.localizedDescription
             }
         }

@@ -22,7 +22,7 @@ echo "IDLE: log of $(wc -l < "$log" | tr -d ' ') lines, $(du -h "$log" | cut -f1
 seconds() { ps -o time= -p "$1" | awk -F: '{ print ($1 * 60) + $2 }'; } # Processor time used so far.
 measure() { # what
   local pid before after
-  pid="$(pgrep -x WakeTrace)"
+  pid="$(pgrep -o -x WakeTrace)" # The oldest, because the log is read by a second copy.
   sleep 20 # Let it settle.
   before="$(seconds "$pid")"; sleep 60; after="$(seconds "$pid")"
   echo "IDLE: $1: processor $(echo "$after - $before" | bc) s in 60 s ($after s since it opened), $(footprint -p "$pid" 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B' || echo 'memory not read')"
@@ -34,11 +34,12 @@ run() { # what, options
   open -n "build/Wake Trace.app" --args "$@"
   sleep 5
   measure "$name"
-  footprint -p "$(pgrep -x WakeTrace)" 2>/dev/null | sed -n '1,22p' | sed "s/^/DETAIL: $name: /" || true
+  footprint -p "$(pgrep -o -x WakeTrace)" 2>/dev/null | sed -n '1,22p' | sed "s/^/DETAIL: $name: /" || true
   pkill -x WakeTrace; sleep 1
 }
 run "menu bar, short log" -atLogin YES
 run "menu bar, big log" -atLogin YES -testLog "$log"
 run "window open, big log" -testLog "$log"
+run "window opened and closed, short log" -testClose YES
 run "window opened and closed, big log" -testLog "$log" -testClose YES
 rm -f "$saved" "$log"

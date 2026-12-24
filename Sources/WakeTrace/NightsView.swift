@@ -77,6 +77,7 @@ struct NightsView: View {
                             }
                         }
                         .padding(12)
+                        if !model.olderNights.isEmpty { OlderNights(nights: model.olderNights).padding(12) }
                     }
                     .onChange(of: model.selectedCard) { if let card = model.selectedCard { list.scrollTo(card) } }
                     }
@@ -127,6 +128,28 @@ struct NightsView: View {
             if let kind = UserDefaults.standard.string(forKey: "card") { model.selectedCard = cards.first { $0.id.hasPrefix(kind) }?.id }
         }
         #endif
+    }
+}
+
+/// One line for each night over a year old.
+private struct OlderNights: View {
+    let nights: [OldNight]
+
+    var body: some View {
+        DisclosureGroup("Over a year ago (\(nights.count))") {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                ForEach(nights.reversed()) { night in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(night.start.formatted(.dateTime.weekday(.abbreviated).day().month().year())
+                             + ", \(night.start.formatted(date: .omitted, time: .shortened)) to \(night.end.formatted(date: .omitted, time: .shortened))")
+                        Text(night.summary.prefix(1).uppercased() + night.summary.dropFirst()).foregroundStyle(.secondary)
+                    }
+                    .font(.caption)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.top, 8)
+        }
     }
 }
 
