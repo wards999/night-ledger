@@ -157,10 +157,11 @@ private struct MenuPanel: View {
                     .labelStyle(.iconOnly).buttonStyle(.borderless).help("Read this Mac again")
             }
             if let health = model.health {
-                HealthBanner(health: health) {
+                HealthBanner(health: health, isNarrow: true) {
                     model.show($0)
                     expand()
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Divider()
             }
             if let period = model.awakePeriods.last, period.end > model.visibleNights.last?.start ?? .distantPast {
