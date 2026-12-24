@@ -19,7 +19,7 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 - Warnings when the Mac got too hot, woke constantly or stayed awake a long time during sleep
 - Repeat causes over time
 - Reports as plain text or Markdown, shown to you before you copy or save them
-- Sleep and wake history with plain-English causes, filters and search
+- Sleep and wake history with plain-English causes, filters and search, or added up by week or month
 - What is keeping the Mac or its screen awake now, with a Quit button for apps. It also shows sleep settings that stop the Mac sleeping, and names Internet Sharing
 - Sleep settings for battery and mains, side by side, with switches, a review step and undo back to your own earlier values
 - Experimental, off by default: Wi-Fi and Bluetooth off during sleep (separately for battery and mains), external drives disconnected during sleep, and an unofficial off switch for Smart Power Nap

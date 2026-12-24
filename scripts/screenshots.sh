@@ -188,6 +188,8 @@ shoot power-nap-off --args -section settings -testNap 0
 shoot night-card --args -example YES -card night
 shoot awake-card --args -example YES -card awake
 shoot instant-card --args -example YES -card instant
+shoot history-weeks --args -example YES -section history -historyView Weeks
+shoot history-months --args -example YES -section history -historyView Months
 for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done
