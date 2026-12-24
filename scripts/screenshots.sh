@@ -69,6 +69,10 @@ front "opened by the user"
 sleep 7; screencapture -x shots/menu-bar-closed.png || true
 expect "window closed" UIElement
 pgrep -x WakeTrace
+open "build/Wake Trace.app"
+sleep 5; screencapture -x shots/menu-bar-window-again.png || true
+expect "window opened a second time" Foreground
+front "window opened a second time"
 pkill -x WakeTrace; sleep 1
 
 # Ask GitHub for real. There must always be an answer, even if it is an error.

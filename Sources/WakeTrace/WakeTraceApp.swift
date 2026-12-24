@@ -1,10 +1,36 @@
 import SwiftUI
 import SleepCore
 
+/// The window's contents exist only while it is open, so the app stays small in the menu bar.
+@MainActor @Observable
+final class WindowState {
+    var isOpen = false {
+        didSet { if oldValue, !isOpen { Memory.giveBack() } }
+    }
+}
+
+enum Memory {
+    /// Freed memory stays with an app unless it offers it back to macOS.
+    @MainActor static func giveBack() {
+        // Once SwiftUI has let go of what it was showing.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { _ = malloc_zone_pressure_relief(nil, 0) }
+    }
+}
+
+private struct WindowContent: View {
+    let model: AppModel
+    let window: WindowState
+
+    var body: some View {
+        if window.isOpen { MainView(model: model) } else { Color.clear.frame(minWidth: 860, minHeight: 480) }
+    }
+}
+
 /// Wake Trace lives in the menu bar. It has a Dock icon only while its window is open.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set by the app, because only SwiftUI can open its windows.
     var openWindow: () -> Void = {}
+    let window = WindowState()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
@@ -40,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showWindow() {
+        window.isOpen = true
         NSApp.setActivationPolicy(.regular)
         // macOS needs a moment to accept the change, or the window opens behind other apps.
         DispatchQueue.main.async {
@@ -59,7 +86,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func leaveDockIfNoWindow() {
         // Only the main window can be closed. The Updates message has no close button.
         let isOpen = NSApp.windows.contains { $0.styleMask.contains(.closable) && ($0.isVisible || $0.isMiniaturized) }
-        if !isOpen { NSApp.setActivationPolicy(.accessory) }
+        if !isOpen {
+            NSApp.setActivationPolicy(.accessory)
+            window.isOpen = false
+        }
     }
 }
 
@@ -72,7 +102,7 @@ struct WakeTraceApp: App {
     var body: some Scene {
         let _ = delegate.openWindow = { openWindow(id: "main") }
         Window("Wake Trace", id: "main") {
-            MainView(model: model)
+            WindowContent(model: model, window: delegate.window)
         }
         .defaultSize(width: 1080, height: 680)
         .defaultLaunchBehavior(.suppressed) // AppDelegate decides.

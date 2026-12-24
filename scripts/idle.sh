@@ -13,7 +13,7 @@ awk 'BEGIN {
     d = 1 + int(i / 60); h = int(i % 60 * 24 / 60); m = i % 60 * 24 % 60
     t = sprintf("2026-02-%02d %02d:%02d:", d, h, m)
     printf "%s00 +0000 Sleep               \tEntering Sleep state due to \047Idle Sleep\047:TCPKeepAlive=active Using Batt (Charge:90%%) 600 secs\n", t
-    printf "%s20 +0000 Wake                \tWake from Deep Idle [CDNVA] : due to HID Activity Using BATT (Charge:90%%) 600 secs\n", t
+    printf "2026-02-%02d %02d:%02d:20 +0000 Wake                \tWake from Deep Idle [CDNVA] : due to HID Activity Using BATT (Charge:90%%) 600 secs\n", d, h, m + 10
     for (j = 0; j < 250; j++) printf "%s%02d +0000 Assertions          \tPID %d(ExampleProcess) Released PreventUserIdleSystemSleep \"com.example.some.background.activity\" 00:01:07  id:0x0x1000%05d [System: PrevIdle DeclUser kDisp]\n", t, 21 + j % 39, 300 + j, i * 250 + j
   }
 }' > "$log"
@@ -39,5 +39,6 @@ run() { # what, options
 }
 run "menu bar, short log" -atLogin YES
 run "menu bar, big log" -atLogin YES -testLog "$log"
+run "window open, big log" -testLog "$log"
 run "window opened and closed, big log" -testLog "$log" -testClose YES
 rm -f "$saved" "$log"

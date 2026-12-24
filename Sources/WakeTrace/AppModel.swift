@@ -242,6 +242,7 @@ final class AppModel {
                     return (history, nights, AwakeBuilder.periods(in: log.entries), InstantWakes.find(in: nights), warning)
                 }
             }.value
+            Memory.giveBack() // The log can be large.
             guard number == loadNumber else { return }
             isLoading = false
             switch result {
