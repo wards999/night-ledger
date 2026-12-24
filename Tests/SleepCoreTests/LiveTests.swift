@@ -173,14 +173,18 @@ final class LiveTests: XCTestCase {
         XCTAssertNotNil(drive())
         try open.close()
 
-        // macOS may still be indexing a brand new volume, which counts as in use.
-        var isGone = false
-        for attempt in 1...4 where !isGone {
-            let start = Date()
-            isGone = ExternalDrives.unmount(volume)
-            print("LIVE unmount attempt \(attempt): \(isGone) after \(Date().timeIntervalSince(start)) s")
+        let start = Date()
+        let isGone = ExternalDrives.unmount(volume)
+        print("LIVE unmount: \(isGone) after \(Date().timeIntervalSince(start)) s")
+        if !isGone {
+            // Still a failure, but show who refuses and whether it ever stops.
+            try shell("""
+                { sudo -n lsof /Volumes/NLTest | sed 's/^/LIVE unmount open: /'
+                for i in $(seq 40); do diskutil unmount /Volumes/NLTest > /dev/null 2>&1 && echo "LIVE unmount worked $i s later" && break; sleep 1; done
+                sudo -n log show --last 2m --info --debug --style compact --predicate 'process == "diskarbitrationd" OR eventMessage CONTAINS "NLTest"' \
+                  | grep -iE "unmount|dissent|NLTest|busy" | cut -c1-300 | tail -60 | sed 's/^/LIVE unmount log: /'; } >&2
+                """)
         }
-        if !isGone { try shell("diskutil unmount /Volumes/NLTest 2>&1 | sed 's/^/LIVE unmount refused: /' >&2; sudo -n lsof /Volumes/NLTest 2>/dev/null | sed 's/^/LIVE unmount open: /' >&2") }
         XCTAssertTrue(isGone)
         XCTAssertNil(drive())
         XCTAssertTrue(ExternalDrives.mount(volume))

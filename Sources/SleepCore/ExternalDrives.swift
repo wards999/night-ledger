@@ -39,8 +39,17 @@ public enum ExternalDrives {
         }
     }
 
-    /// Returns false if the drive is in use or takes too long.
-    public static func unmount(_ volume: Volume) -> Bool { diskutil(["unmount", volume.path], limit: 8) }
+    /// Returns false if the drive is still in use after a few seconds. macOS can refuse at first
+    /// while it finishes something of its own, so this keeps asking.
+    public static func unmount(_ volume: Volume) -> Bool {
+        let deadline = Date().addingTimeInterval(6)
+        while true {
+            let left = deadline.timeIntervalSinceNow
+            guard left > 0 else { return false }
+            if diskutil(["unmount", volume.path], limit: left) { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+    }
     public static func mount(_ volume: Volume) -> Bool { diskutil(["mount", volume.uuid], limit: 15) }
 
     private static func diskutil(_ arguments: [String], limit: TimeInterval) -> Bool {
