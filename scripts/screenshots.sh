@@ -201,8 +201,9 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   echo "REMOVE: after: $(diff <(echo "$original") <(values) && echo "settings are as they were")"
   [ "$(values)" = "$original" ]
   if defaults read "$override" CoreSmartPowerNap 2> /dev/null; then echo "REMOVE: Smart Power Nap still off"; exit 1; fi
-  [ "$(defaults read io.github.wards999.night-ledger bluetoothOffInSleep)" = 0 ]
-  grep -q "Login item: false" update/remove.log
-  [ -f "$support/Wake Trace/history.json" ]
+  fail() { echo "REMOVE: failed: $1"; exit 1; }
+  [ "$(defaults read io.github.wards999.night-ledger bluetoothOffInSleep)" = 0 ] || fail "Bluetooth option still on"
+  grep -q "Login item: false" update/remove.log || fail "still opens at login"
+  [ -f "$support/Wake Trace/history.json" ] || fail "history was lost"
   echo "REMOVED: app gone, every setting back, history kept"
 fi

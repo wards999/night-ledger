@@ -45,6 +45,9 @@ extension AppModel {
             try? files.trashItem(at: HistoryStore.folder, resultingItemURL: nil)
             if let name = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: name) }
         }
+        #if SCREENSHOTS
+        FileHandle.standardError.write(Data("Removed. Login item: \(loginItem.isOn)\n".utf8))
+        #endif
         // An open sheet would otherwise stop the app quitting.
         NSApp.windows.forEach { $0.preventsApplicationTerminationWhenModal = false }
         NSApp.terminate(nil)
@@ -140,7 +143,7 @@ struct RemoveSheet: View {
                                             deletingHistory: deletesHistory)
             isWorking = false
             #if SCREENSHOTS
-            FileHandle.standardError.write(Data("\(problem ?? "Removed"). Login item: \(model.loginItem.isOn)\n".utf8))
+            FileHandle.standardError.write(Data("\(problem ?? "Quitting")\n".utf8))
             #endif
         }
     }
