@@ -42,7 +42,7 @@ public enum Advice {
             add("Stayed awake a long time",
                 "One background wake lasted \(ReportWriter.duration(longest)). "
                 + (booked.isEmpty ? "" : "Booked by \(booked.joined(separator: ", ")). ")
-                + "A backup or a large update can do this once in a while. If it happens most nights, check Awake now for an app that never lets go.")
+                + "A backup or a large update can do this once in a while. If it happens often, check Awake now for an app that never lets go.")
         }
         for tally in night.causes {
             switch tally.cause.category {
@@ -76,7 +76,7 @@ public enum Advice {
                     "A loose cable, a dock or a USB device can wake the Mac. Try a night with them unplugged.")
             case .timer where tally.wakes > 12:
                 add("Many timed wakes",
-                    "A few a night are normal. Check the Scheduled page for anything you don't recognise.")
+                    "A few during a long sleep are normal. Check the Scheduled page for anything you don't recognise.")
             case .user, .system, .timer, .unknown:
                 break
             }

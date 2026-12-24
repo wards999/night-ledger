@@ -1,6 +1,6 @@
 # Wake Trace
 
-A sleep health check for your Mac. It shows how each night went, why your Mac woke up and what kept it awake.
+A sleep health check for your Mac. It shows how each sleep went, day or night, why your Mac woke up and what kept it awake.
 
 macOS manages sleep well by itself, so this is for finding out what is wrong when it doesn't. If your Mac is sleeping normally, you don't need to change anything. Requires an Apple Silicon Mac (M1 or later) with macOS 26 or later.
 
@@ -10,14 +10,14 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 
 **[Download the newest version](https://github.com/wards999/wake-trace/releases)**, then follow [Install](#install). To take it off again, see [Uninstall](#uninstall).
 
-- One plain verdict on your last seven nights, such as "Sleeping normally", with the night that explains any problem
-- A card for each night: battery lost, drain rating, background wakes, causes and settings to check
+- One plain verdict on the last seven days recorded, such as "Sleeping normally", with the sleep that explains any problem
+- A card for each sleep: battery lost, drain rating, background wakes, causes and settings to check
 - A "Didn't sleep" card when the screen was off for an hour or more but the Mac stayed awake, naming the apps responsible
 - A "Woke straight away" card when sleep ended by itself within a minute, with what ended it
-- Each night compared with your usual, and the sleep settings that changed before it, whoever changed them, so you can see whether a change helped
+- Each sleep compared with your usual, and the sleep settings that changed before it, whoever changed them, so you can see whether a change helped
 - A backup of your sleep settings, made the first time you open the app and never overwritten, with a button to go back to it, and a dated list of every change and whether Wake Trace or something else made it
 - Warnings when the Mac got too hot, woke constantly or stayed awake a long time during sleep
-- Repeat causes across nights
+- Repeat causes across sleeps
 - Reports as plain text or Markdown, shown to you before you copy or save them
 - Sleep and wake history with plain-English causes, filters and search
 - What is keeping the Mac or its screen awake now, with a Quit button for apps. It also shows sleep settings that stop the Mac sleeping, and names Internet Sharing

@@ -4,7 +4,7 @@ import Foundation
 /// against real nights.
 public struct HealthCheck: Equatable, Sendable {
     public enum Level: String, Sendable {
-        case unknown = "Not enough nights yet"
+        case unknown = "Not enough recorded yet"
         case normal = "Sleeping normally"
         case look = "Worth a look"
         case wrong = "Something's wrong"
@@ -45,13 +45,13 @@ public struct HealthCheck: Equatable, Sendable {
                              ignoringAwake: Bool = false, calendar: Calendar = .current) -> HealthCheck {
         let finished = nights.filter { !$0.isShort && ($0.end != nil || !$0.warnings.isEmpty) }
         let cards = SleepCard.all(nights: finished, awake: ignoringAwake ? [] : awake, instant: instant)
-        // Noon to noon counts as one night, however often the Mac slept in it.
+        // Noon to noon counts as one day, so a night isn't split in two, however often the Mac slept in it.
         let byNight = Dictionary(grouping: cards) { calendar.startOfDay(for: $0.start.addingTimeInterval(-12 * 3600)) }
         let recent = byNight.sorted { $0.key < $1.key }.suffix(most).map(\.value)
         let count = recent.count
-        let note = ignoringAwake ? " This Mac is set never to sleep by itself, so nights spent awake aren't counted." : ""
+        let note = ignoringAwake ? " This Mac is set never to sleep by itself, so times it stayed awake aren't counted." : ""
         guard count >= fewest else {
-            return HealthCheck(level: .unknown, detail: "\(count) of \(fewest) nights recorded." + note, card: nil)
+            return HealthCheck(level: .unknown, detail: "\(count) of \(fewest) days recorded." + note, card: nil)
         }
 
         // Most frequent first, then worst.
@@ -66,9 +66,9 @@ public struct HealthCheck: Equatable, Sendable {
         let shown = wrong.isEmpty ? found.filter { $0.problem.isWorthALook($0.nights) } : wrong
         guard let main = shown.first else {
             let oneOff = found.first.map { " \($0.problem.rawValue) on \($0.nights) of them, which is nothing to worry about on its own." } ?? ""
-            return HealthCheck(level: .normal, detail: "No changes needed, going by your last \(count) nights.\(oneOff)" + note, card: nil)
+            return HealthCheck(level: .normal, detail: "No changes needed, going by the last \(count) days recorded.\(oneOff)" + note, card: nil)
         }
-        var detail = "\(main.problem.rawValue) on \(main.nights) of your last \(count) nights."
+        var detail = "\(main.problem.rawValue) on \(main.nights) of the last \(count) days recorded."
         if main.problem.hasCause, let cause = mainCause(main.cards) { detail += " Main cause: \(cause)." }
         let others = found.filter { $0.problem != main.problem && $0.problem.isWorthALook($0.nights) }.map(\.problem)
         if !others.isEmpty { detail += " Also: \(others.map { $0.rawValue.lowercased() }.joined(separator: ", "))." }

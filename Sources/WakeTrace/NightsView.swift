@@ -64,7 +64,7 @@ struct NightsView: View {
             LogStateView(model: model, isEmpty: cards.isEmpty,
                          emptyText: hiddenCount > 0
                             ? "Only sleeps under an hour were found. Turn on short sleeps to see them."
-                            : "Nights appear here once this Mac has slept. You can also open the example from the folder menu.") {
+                            : "Sleeps appear here once this Mac has slept. You can also open the example from the folder menu.") {
                 HStack(spacing: 0) {
                     ScrollViewReader { list in ScrollView {
                         LazyVStack(spacing: 8) {
@@ -111,12 +111,12 @@ struct NightsView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
-        .navigationTitle("Nights")
+        .navigationTitle("Sleeps")
         .navigationSubtitle(model.source.label)
         .toolbar {
             Menu("Report", systemImage: "square.and.arrow.up") {
-                Button("This Night…") { selected.map { report = ReportRequest(cards: [$0], changes: changes) } }
-                Button("All Nights Shown…") { report = ReportRequest(cards: cards, changes: changes) }
+                Button("Selected Only…") { selected.map { report = ReportRequest(cards: [$0], changes: changes) } }
+                Button("All Shown…") { report = ReportRequest(cards: cards, changes: changes) }
             }
             .disabled(cards.isEmpty)
             .help("Copy or save a report")
@@ -382,7 +382,7 @@ struct RepeatsView: View {
                 }
                 .fixedSize()
                 Spacer()
-                Text(nights.count == 1 ? "1 night" : "\(nights.count) nights").foregroundStyle(.secondary)
+                Text(nights.count == 1 ? "1 sleep" : "\(nights.count) sleeps").foregroundStyle(.secondary)
             }
             .padding(12)
             Divider()
@@ -395,7 +395,7 @@ struct RepeatsView: View {
                                 Text(item.tally.cause.title).font(.headline)
                                 if item.isRepeatOffender {
                                     Badge("Repeat offender", .orange)
-                                        .help("Seen on at least three nights, and on at least half of them.")
+                                        .help("Seen in at least three sleeps, and in at least half of them.")
                                 }
                             }
                             Text(item.tally.cause.explanation).foregroundStyle(.secondary)
@@ -406,7 +406,7 @@ struct RepeatsView: View {
                         }
                         Spacer()
                         VStack(alignment: .trailing, spacing: 3) {
-                            Text("\(item.nightsSeen) of \(item.nightsTotal) nights")
+                            Text("\(item.nightsSeen) of \(item.nightsTotal) sleeps")
                             Text("\(item.tally.wakes) \(item.tally.wakes == 1 ? "wake" : "wakes"), \(ReportWriter.duration(item.tally.secondsAwake)) awake")
                                 .foregroundStyle(.secondary)
                         }

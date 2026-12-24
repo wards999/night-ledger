@@ -113,7 +113,7 @@ enum HistoryStore {
             }
         } catch {
             // Leave the damaged file alone so it can still be rescued.
-            warning = "Some saved history couldn't be read, so some nights may be missing. Nothing was overwritten."
+            warning = "Some saved history couldn't be read, so some sleeps may be missing. Nothing was overwritten."
         }
         if exists, !askingMacOS { return LogReading(entries: stored, older: older, warning: warning) }
 

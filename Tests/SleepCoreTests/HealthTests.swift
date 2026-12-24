@@ -22,15 +22,15 @@ final class HealthTests: XCTestCase {
     }
 
     func testVerdicts() {
-        XCTAssertEqual(check([]).detail, "0 of 3 nights recorded.")
+        XCTAssertEqual(check([]).detail, "0 of 3 days recorded.")
         XCTAssertEqual(check([30, 30]).level, .unknown)
-        XCTAssertEqual(check([2, 2, 2]).detail, "No changes needed, going by your last 3 nights.")
+        XCTAssertEqual(check([2, 2, 2]).detail, "No changes needed, going by the last 3 days recorded.")
         // One bad night is mentioned but isn't a problem.
         XCTAssertEqual(check([2, 30, 2]).level, .normal)
         XCTAssertTrue(check([2, 30, 2]).detail.contains("High battery drain on 1 of them"))
         XCTAssertEqual(check([2, 30, 2, 30]).level, .look)
         XCTAssertEqual(check([30, 30, 2, 30]).level, .wrong)
-        XCTAssertEqual(check([30, 30, 2, 30]).detail, "High battery drain on 3 of your last 4 nights. Main cause: Bluetooth device.")
+        XCTAssertEqual(check([30, 30, 2, 30]).detail, "High battery drain on 3 of the last 4 days recorded. Main cause: Bluetooth device.")
         // Medium drain never counts as more than worth a look.
         XCTAssertEqual(check([10, 10, 2]).level, .normal)
         XCTAssertEqual(check([10, 10, 10, 10]).level, .look)
@@ -39,7 +39,7 @@ final class HealthTests: XCTestCase {
     func testOnlyTheLastSevenNightsCount() {
         let recovered = check([30, 30, 30, 2, 2, 2, 2, 2, 2, 2])
         XCTAssertEqual(recovered.level, .normal)
-        XCTAssertEqual(recovered.detail, "No changes needed, going by your last 7 nights.")
+        XCTAssertEqual(recovered.detail, "No changes needed, going by the last 7 days recorded.")
         XCTAssertNil(recovered.card)
     }
 
@@ -54,7 +54,7 @@ final class HealthTests: XCTestCase {
         let found = HealthCheck.check(nights: nights, awake: AwakeBuilder.periods(in: log.entries),
                                       instant: InstantWakes.find(in: nights), calendar: utc)
         XCTAssertEqual(found.level, .look)
-        XCTAssertEqual(found.detail, "High battery drain on 2 of your last 5 nights. Main cause: Keeping a connection alive. Also: got too hot.")
+        XCTAssertEqual(found.detail, "High battery drain on 2 of the last 5 days recorded. Main cause: Keeping a connection alive. Also: got too hot.")
         XCTAssertEqual(found.card, SleepCard.night(try XCTUnwrap(nights.last)).id)
     }
 

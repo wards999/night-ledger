@@ -25,7 +25,7 @@ public struct ReportWriter {
     public func write(_ cards: [SleepCard], usual: [Int: Usual] = [:], changes: [SleepCard.ID: [SettingsDiary.Note]] = [:],
                       advice: (Night) -> [Suggestion]) -> String {
         var lines = [heading("Sleep report", level: 1), ""]
-        if cards.isEmpty { lines.append("No nights to report.") }
+        if cards.isEmpty { lines.append("No sleeps to report.") }
         for card in cards {
             switch card {
             case .night(let night): lines += section(night, usual: usual[night.id], advice: advice(night))

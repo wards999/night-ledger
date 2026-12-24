@@ -43,6 +43,6 @@ struct HealthBanner: View {
     }
 
     @ViewBuilder private var button: some View {
-        if let card = health.card { Button("Show Night") { show(card) } }
+        if let card = health.card { Button("Show Details") { show(card) } }
     }
 }

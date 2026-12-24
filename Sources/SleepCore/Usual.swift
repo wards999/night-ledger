@@ -55,7 +55,7 @@ public struct Usual: Equatable, Sendable {
     }
 
     public var basis: String {
-        "Usual is the middle value of your last \(nights) nights \(onBattery ? "on battery" : "plugged in") before this one."
+        "Usual is the middle value of your last \(nights) sleeps \(onBattery ? "on battery" : "plugged in") before this one."
     }
 
     private static func number(_ value: Double) -> String {
