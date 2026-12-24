@@ -3,7 +3,7 @@ import Observation
 import SleepCore
 
 enum Section: String, CaseIterable, Identifiable {
-    case nights = "Sleeps"
+    case nights = "Sleep"
     case repeats = "Repeat causes"
     case history = "History"
     case awake = "Awake now"

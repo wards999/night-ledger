@@ -64,7 +64,7 @@ public struct SettingChange: Equatable, Codable, Sendable {
         case (EditableSettings.sleepDisabledKey, "1"):
             "This Mac won't sleep at all, even with the lid closed. It can overheat in a bag and run its battery flat."
         case ("standby", "0"):
-            "This Mac will use more battery during long sleeps."
+            "This Mac will use more battery during long periods of sleep."
         case ("hibernatemode", "0"):
             "Memory won't be saved to disk. If the battery runs out during sleep, unsaved work is lost."
         case ("hibernatemode", _):

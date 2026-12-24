@@ -63,8 +63,8 @@ struct NightsView: View {
             }
             LogStateView(model: model, isEmpty: cards.isEmpty,
                          emptyText: hiddenCount > 0
-                            ? "Only sleeps under an hour were found. Turn on short sleeps to see them."
-                            : "Sleeps appear here once this Mac has slept. You can also open the example from the folder menu.") {
+                            ? "Only sleep under an hour was found. Turn on Show sleep under an hour to see it."
+                            : "Sleep appears here once this Mac has slept. You can also open the example from the folder menu.") {
                 HStack(spacing: 0) {
                     ScrollViewReader { list in ScrollView {
                         LazyVStack(spacing: 8) {
@@ -98,7 +98,7 @@ struct NightsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack {
-                Toggle("Show sleeps under an hour", isOn: $model.showsShortSleeps)
+                Toggle("Show sleep under an hour", isOn: $model.showsShortSleeps)
                 Spacer()
                 if let warning = model.archiveWarning {
                     Label(warning, systemImage: "exclamationmark.triangle")
@@ -111,7 +111,7 @@ struct NightsView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
-        .navigationTitle("Sleeps")
+        .navigationTitle("Sleep")
         .navigationSubtitle(model.source.label)
         .toolbar {
             Menu("Report", systemImage: "square.and.arrow.up") {

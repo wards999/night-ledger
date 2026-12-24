@@ -178,7 +178,7 @@ final class NightTests: XCTestCase {
         let text = report(.plainText, [example[0]])
         XCTAssertFalse(text.contains("#"))
         XCTAssertTrue(text.hasPrefix("SLEEP REPORT\n"))
-        XCTAssertTrue(report(.plainText, []).contains("No sleeps"))
+        XCTAssertTrue(report(.plainText, []).contains("No sleep to report"))
     }
 
     func testDurations() {

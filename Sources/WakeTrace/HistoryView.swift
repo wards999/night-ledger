@@ -9,7 +9,7 @@ struct HistoryView: View {
     @State private var selection: SleepEvent.ID?
 
     enum Show: String, CaseIterable, Identifiable {
-        case all = "Everything", background = "Background wakes", full = "Full wakes", sleeps = "Sleeps"
+        case all = "Everything", background = "Background wakes", full = "Full wakes", sleeps = "Sleep"
         var id: String { rawValue }
 
         func includes(_ event: SleepEvent) -> Bool {

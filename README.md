@@ -17,7 +17,7 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 - Each sleep compared with your usual, and the sleep settings that changed before it, whoever changed them, so you can see whether a change helped
 - A backup of your sleep settings, made the first time you open the app and never overwritten, with a button to go back to it, and a dated list of every change and whether Wake Trace or something else made it
 - Warnings when the Mac got too hot, woke constantly or stayed awake a long time during sleep
-- Repeat causes across sleeps
+- Repeat causes over time
 - Reports as plain text or Markdown, shown to you before you copy or save them
 - Sleep and wake history with plain-English causes, filters and search
 - What is keeping the Mac or its screen awake now, with a Quit button for apps. It also shows sleep settings that stop the Mac sleeping, and names Internet Sharing
