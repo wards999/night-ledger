@@ -41,7 +41,11 @@ If you had Night Ledger, move it to the Trash once Wake Trace shows your history
 
 ## Uninstall
 
-macOS stores the sleep settings, so deleting the app doesn't put them back. Do that first.
+**From version 0.6:** in **Settings**, choose **Remove Wake Trace**. It shows what it changed, puts your original settings back, turns off its other options and moves itself to the Trash. Your saved history stays unless you choose to delete it.
+
+Don't just drag the app to the Trash. macOS stores the sleep settings, so they would stay as they are.
+
+**By hand, or in version 0.5:**
 
 1. In **Settings**, choose **Undo All** and confirm. If it is greyed out, there is nothing to undo.
 2. Under **While asleep**, turn off the Wi-Fi, Bluetooth and external drive options.

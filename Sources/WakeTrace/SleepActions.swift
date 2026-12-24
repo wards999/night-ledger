@@ -16,7 +16,7 @@ final class SleepActions {
     var drivesOff = UserDefaults.standard.bool(forKey: "drivesOffInSleep") {
         didSet { UserDefaults.standard.set(drivesOff, forKey: "drivesOffInSleep") }
     }
-    private var radioProblem: String?
+    private(set) var radioProblem: String?
     private var driveProblem: String?
     var problem: String? {
         let all = [radioProblem, driveProblem].compactMap { $0 }
@@ -98,6 +98,11 @@ final class SleepActions {
         }
         if wifiOff { wifi.beforeSleep() }
         if bluetoothOff { bluetooth.beforeSleep() }
+    }
+
+    func turnEverythingOff() {
+        (wifiOff, bluetoothOff, drivesOff) = (false, false, false)
+        restore()
     }
 
     func restore() {

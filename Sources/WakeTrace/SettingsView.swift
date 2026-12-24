@@ -138,6 +138,16 @@ struct SettingsView: View {
                 Spacer()
                 Button("Check for Updates…") { UpdateChecker.check() }
             }
+            HStack(spacing: 10) {
+                SettingIcon("trash.fill", .gray)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Remove Wake Trace")
+                    Text("Puts your original settings back first, then moves the app to the Trash.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Remove…") { model.isRemoving = true }
+            }
         }
     }
 

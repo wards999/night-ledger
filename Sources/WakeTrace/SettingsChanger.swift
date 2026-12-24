@@ -28,7 +28,8 @@ enum SettingsChanger {
 
     /// Makes the changes and returns any that macOS didn't keep.
     /// Returns nil if the user cancelled the password prompt.
-    static func apply(_ changes: [SettingChange]) async throws -> [SettingChange]? {
+    /// `extra` is a fixed command to run after them, under the same password prompt.
+    static func apply(_ changes: [SettingChange], extra: String? = nil) async throws -> [SettingChange]? {
         let arguments = try SettingCommand.arguments(for: changes)
         let before = try await Task.detached { try snapshot() }.value
         guard changes.allSatisfy({ before.value($0.id) == $0.from }) else {
@@ -42,7 +43,7 @@ enum SettingsChanger {
         try write(planned)
 
         do {
-            guard try runAsAdministrator((["/usr/bin/pmset"] + arguments).joined(separator: " "),
+            guard try runAsAdministrator((["/usr/bin/pmset"] + arguments).joined(separator: " ") + (extra.map { " && " + $0 } ?? ""),
                                          prompt: "Wake Trace wants to change your sleep settings.") else {
                 try write(old)
                 return nil
@@ -53,6 +54,14 @@ enum SettingsChanger {
             throw error
         }
         return try await record(changes, over: old)
+    }
+
+    /// Puts settings back with one password prompt, or none if there is nothing to do.
+    static func restore(_ changes: [SettingChange], smartPowerNap: Bool) async throws -> [SettingChange]? {
+        let extra = smartPowerNap ? SmartPowerNap.restoreCommand : nil
+        if !changes.isEmpty { return try await apply(changes, extra: extra) }
+        guard let extra else { return [] }
+        return try runAsAdministrator(extra, prompt: "Wake Trace wants to restore Smart Power Nap.") ? [] : nil
     }
 
     @discardableResult

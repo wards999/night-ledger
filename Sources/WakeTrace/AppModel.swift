@@ -68,6 +68,11 @@ final class AppModel {
     private(set) var smartPowerNapOff = false
     private(set) var smartNapMessage: String?
     var isChangingSmartNap = false
+    var isRemoving = false
+    /// Another app may have turned it off, and then it isn't ours to put back.
+    var turnedSmartNapOff = UserDefaults.standard.bool(forKey: "turnedSmartNapOff") {
+        didSet { UserDefaults.standard.set(turnedSmartNapOff, forKey: "turnedSmartNapOff") }
+    }
     private(set) var powerSource: String?
 
     /// Each load gets a number so a slow one can't overwrite a newer choice.
@@ -199,6 +204,7 @@ final class AppModel {
                 wantOff ? SmartPowerNap.turnOffCommand : SmartPowerNap.restoreCommand,
                 prompt: "Wake Trace wants to change Smart Power Nap.") else { return }
             refreshStatus()
+            if smartPowerNapOff == wantOff { turnedSmartNapOff = wantOff }
             smartNapMessage = smartPowerNapOff == wantOff
                 ? "Smart Power Nap will change when you restart the Mac." : "macOS didn't keep the Smart Power Nap change."
         } catch {
@@ -286,6 +292,7 @@ final class AppModel {
                 settingsError = nil
                 #if SCREENSHOTS
                 addTestPowerNap()
+                if UserDefaults.standard.bool(forKey: "testRemove") { isRemoving = true }
                 openTestReview()
                 #endif
             case .failure(let error):

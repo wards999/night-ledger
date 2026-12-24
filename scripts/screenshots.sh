@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p shots
+values() { pmset -g custom | grep -v SleepServices | tr -s ' ' | sort; pmset -g | grep -i sleepdisabled || true; }
+original="$(values)" # To compare with once the app has been removed.
 shoot() {
   local name="$1"; shift
   open -n "build/Wake Trace.app" "$@"
@@ -176,3 +178,31 @@ shoot instant-card --args -example YES -card instant
 for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done
+
+# Removing the app must leave this Mac as it was. The changes made above are still in place.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  override=/Library/Preferences/FeatureFlags/Domain/powerd.plist
+  sudo mkdir -p "$(dirname "$override")"
+  sudo defaults write "$override" CoreSmartPowerNap -dict Enabled -bool NO
+  sudo chmod 644 "$override"
+  defaults write io.github.wards999.night-ledger turnedSmartNapOff -bool YES
+  defaults write io.github.wards999.night-ledger bluetoothOffInSleep -bool YES
+  [ "$(values)" != "$original" ]
+  echo "REMOVE: before: $(diff <(echo "$original") <(values) | grep '^[<>]' | tr '\n' ';')"
+  sudo security authorizationdb write system.privilege.admin allow
+  open -n --stderr "$PWD/update/remove.log" "$installed" --args -section settings -advanced YES -testRemove YES
+  sleep 7; screencapture -x shots/remove.png || true
+  for _ in $(seq 40); do pgrep -x WakeTrace > /dev/null || break; sleep 1; done
+  screencapture -x shots/removed.png || true
+  sudo security authorizationdb write system.privilege.admin < build/admin-right.plist
+  sed 's/^/REMOVE: /' update/remove.log
+  if pgrep -x WakeTrace; then echo "REMOVE: still running"; exit 1; fi
+  [ ! -e "$installed" ]
+  echo "REMOVE: after: $(diff <(echo "$original") <(values) && echo "settings are as they were")"
+  [ "$(values)" = "$original" ]
+  if defaults read "$override" CoreSmartPowerNap 2> /dev/null; then echo "REMOVE: Smart Power Nap still off"; exit 1; fi
+  [ "$(defaults read io.github.wards999.night-ledger bluetoothOffInSleep)" = 0 ]
+  grep -q "Login item: false" update/remove.log
+  [ -f "$support/Wake Trace/history.json" ]
+  echo "REMOVED: app gone, every setting back, history kept"
+fi
