@@ -5,6 +5,7 @@ import SwiftUI
 enum MenuBarHint {
     private static let key = "toldAboutMenuBar"
     private static var window: NSWindow?
+    fileprivate static let width: CGFloat = 320
 
     static func showOnce() {
         guard !UserDefaults.standard.bool(forKey: key) else { return }
@@ -15,9 +16,9 @@ enum MenuBarHint {
         new.title = "Wake Trace"
         new.isReleasedWhenClosed = false
         new.level = .floating
-        // Top right, near the icon it talks about.
+        // Top right, near the icon it talks about. The window has no width of its own until it is shown.
         if let screen = NSScreen.main?.visibleFrame {
-            new.setFrameTopLeftPoint(NSPoint(x: screen.maxX - new.frame.width - 16, y: screen.maxY - 12))
+            new.setFrameTopLeftPoint(NSPoint(x: screen.maxX - width - 16, y: screen.maxY - 12))
         }
         window = new
         // Without taking the keyboard from the app the user has gone to.
@@ -45,6 +46,6 @@ private struct HintView: View {
             }
         }
         .padding(20)
-        .frame(width: 320, alignment: .leading)
+        .frame(width: MenuBarHint.width, alignment: .leading)
     }
 }
