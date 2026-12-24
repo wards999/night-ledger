@@ -2,7 +2,7 @@ import SwiftUI
 import SleepCore
 
 /// The window's contents exist only while it is open, so the app stays small in the menu bar.
-@MainActor @Observable
+@Observable
 final class WindowState {
     var isOpen = false {
         didSet { if oldValue, !isOpen { Memory.giveBack() } }
@@ -11,7 +11,7 @@ final class WindowState {
 
 enum Memory {
     /// Freed memory stays with an app unless it offers it back to macOS.
-    @MainActor static func giveBack() {
+    static func giveBack() {
         // Once SwiftUI has let go of what it was showing.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { _ = malloc_zone_pressure_relief(nil, 0) }
     }
