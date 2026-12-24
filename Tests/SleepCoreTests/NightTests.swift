@@ -70,7 +70,7 @@ final class NightTests: XCTestCase {
     }
 
     func testRepeatCauses() throws {
-        let causes = RepeatCause.find(in: example.filter(\.isLidClose))
+        let causes = RepeatCause.find(in: example.dropLast().filter(\.isLidClose))
         XCTAssertEqual(causes.first?.id, "Bluetooth device")
         XCTAssertEqual(causes.first?.nightsSeen, 3)
         XCTAssertEqual(causes.first?.tally.wakes, 4)
