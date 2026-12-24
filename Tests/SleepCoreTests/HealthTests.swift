@@ -43,6 +43,11 @@ final class HealthTests: XCTestCase {
         XCTAssertNil(recovered.card)
     }
 
+    func testGoingBackToSleepIsNamed() {
+        let events = HistoryBuilder.build(from: ExampleLog.text).events
+        XCTAssertEqual(events.prefix(5).map(\.title), ["Went to sleep", "Background wake", "Went back to sleep", "Background wake", "Went back to sleep"])
+    }
+
     func testExampleIsWorthALook() throws {
         let log = LogParser.parse(ExampleLog.text)
         let nights = NightBuilder.nights(in: HistoryBuilder.build(from: log))

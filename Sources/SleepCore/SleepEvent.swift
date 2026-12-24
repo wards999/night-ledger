@@ -37,6 +37,11 @@ public struct SleepEvent: Identifiable, Equatable, Sendable {
     public let rawMessage: String
 
     public var isWake: Bool { kind == .darkWake || kind == .fullWake }
+    public var title: String { kind == .sleep && isAfterBackgroundWake ? "Went back to sleep" : kind.title }
+    /// The normal end of a background wake, not the start of a night.
+    var isAfterBackgroundWake: Bool {
+        ["maintenance sleep", "sleep service"].contains { (rawCause ?? "").lowercased().contains($0) }
+    }
     public var isLidClose: Bool { kind == .sleep && (rawCause ?? "").contains("Clamshell") }
 }
 

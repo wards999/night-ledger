@@ -84,10 +84,10 @@ struct HistoryView: View {
         Table(events, selection: $selection) {
             TableColumn("Time") { Text($0.date.formatted(date: .abbreviated, time: .standard)) }
                 .width(min: 180, ideal: 205)
-            TableColumn("Event") { Text($0.kind.title) }.width(min: 110, ideal: 120)
+            TableColumn("Event") { Text($0.title) }.width(min: 125, ideal: 135)
             TableColumn("Cause") { Text($0.cause.title) }.width(min: 160, ideal: 215)
             TableColumn("Type") { Text($0.cause.category.rawValue) }.width(min: 80, ideal: 125)
-            TableColumn("Lasted") { Text(Self.duration($0.duration)) }.width(min: 60, ideal: 70)
+            TableColumn("Then") { Text(Self.duration(of: $0)) }.width(min: 100, ideal: 115)
             TableColumn("Battery") { event in
                 Text(event.charge.map { "\($0)%" + (event.powerSource == "AC" ? " (mains)" : "") } ?? "–")
             }
@@ -110,9 +110,11 @@ struct HistoryView: View {
         .padding(.vertical, 8)
     }
 
-    static func duration(_ seconds: Int?) -> String {
-        guard let seconds else { return "–" }
-        return Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
+    /// How long it stayed that way: "asleep 1h 28m" or "awake 45s".
+    private static func duration(of event: SleepEvent) -> String {
+        guard let seconds = event.duration else { return "–" }
+        let state = event.kind == .sleep ? "asleep " : event.isWake ? "awake " : ""
+        return state + Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
     }
 }
 
