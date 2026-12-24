@@ -115,6 +115,15 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   sudo security authorizationdb write system.privilege.admin < build/admin-right.plist
   # The app must have noticed both changes for its diary.
   python3 -c 'import json,sys; n=[x["change"]["id"]["key"] for x in json.load(open(sys.argv[1]))["notes"]]; print("DIARY:", n); assert sorted(n)==["displaysleep","sleep"]' "$support/Wake Trace/settings-diary.json"
+  shoot changes --args -section settings -testChanges YES
+  # Go back to the backup, which must match how this Mac began, then make the changes again.
+  sudo security authorizationdb write system.privilege.admin allow
+  WAIT=20 shoot went-back --args -section settings -testGoBack YES -testApply YES
+  [ "$(values)" = "$original" ] || { echo "BACKUP: failed: $(diff <(echo "$original") <(values))"; exit 1; }
+  defaults read io.github.wards999.night-ledger originalSettings > /dev/null
+  echo "BACKUP: every setting went back, and both copies exist: $(ls "$support/Wake Trace" | tr '\n' ' ')"
+  WAIT=20 shoot applied-again --args -section settings -testReview YES -testApply YES
+  sudo security authorizationdb write system.privilege.admin < build/admin-right.plist
   shoot undo-offered --args -section settings
 
   sudo pmset schedule wake "03/01/30 03:00:00" "Example alarm"
@@ -174,6 +183,7 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
 fi
 
 shoot power-nap-review --args -section settings -testReview YES -testNap 1
+shoot while-asleep --args -section settings -testNap 0 -middle YES
 shoot power-nap-off --args -section settings -testNap 0
 shoot night-card --args -example YES -card night
 shoot awake-card --args -example YES -card awake

@@ -42,13 +42,14 @@ struct SettingsView: View {
                     }
                     .font(.body)
                     SystemSettingsLinks()
+                    backup
                     thisApp
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             // Screenshots of the advanced settings need the end of the page.
-            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "advanced") ? .bottom : .top)
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "advanced") ? .bottom : UserDefaults.standard.bool(forKey: "middle") ? .center : .top)
             Divider()
             bar
         }
@@ -107,6 +108,43 @@ struct SettingsView: View {
             SettingName(key: EditableSettings.sleepDisabledKey).frame(maxWidth: .infinity, alignment: .leading)
             SettingControl(model: model, id: SettingID(.wholeMac, EditableSettings.sleepDisabledKey))
         }
+    }
+
+    private var backup: some View {
+        let changes = model.backupChanges
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Your original settings").font(.headline)
+            HStack(spacing: 10) {
+                SettingIcon("clock.arrow.circlepath", .green)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Backup")
+                    Text(backupText(changes.count)).font(.caption).foregroundStyle(.secondary)
+                    if let error = model.backupError { Text(error).font(.caption).foregroundStyle(.orange) }
+                    if model.backup?.smartPowerNapWasOn == true, model.smartPowerNapOff {
+                        Text("Smart Power Nap was on then. Use Restore, under While asleep, to turn it back on.")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                }
+                Spacer()
+                Button("Go Back to Backup…") { model.review(changes) }.disabled(changes.isEmpty)
+            }
+            HStack(spacing: 10) {
+                SettingIcon("list.bullet", .gray)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Changes")
+                    Text("Every change to your sleep settings, and whether Wake Trace or something else made it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Show Changes…") { model.isShowingChanges = true }
+            }
+        }
+    }
+
+    private func backupText(_ count: Int) -> String {
+        guard let date = model.backup?.date else { return "Not made yet." }
+        return "Made \(date.formatted(date: .abbreviated, time: .shortened)) and never overwritten. "
+            + (count == 0 ? "Your settings match it." : count == 1 ? "1 setting is different now." : "\(count) settings are different now.")
     }
 
     private var thisApp: some View {

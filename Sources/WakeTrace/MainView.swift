@@ -41,6 +41,7 @@ struct MainView: View {
                 .help("Read this Mac again")
         }
         .sheet(isPresented: $model.isReviewing) { ReviewSheet(model: model) }
+        .sheet(isPresented: $model.isShowingChanges) { ChangesSheet(model: model) }
         .sheet(isPresented: $model.isRemoving) { RemoveSheet(model: model) }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.plainText, .log, .text]) { result in
             switch result {

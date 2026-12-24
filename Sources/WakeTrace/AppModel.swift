@@ -47,6 +47,9 @@ final class AppModel {
     private(set) var usual: [Int: Usual] = [:]
     /// Nil if the saved one couldn't be read. It is then left alone, not overwritten.
     private(set) var diary = try? HistoryStore.readDiary()
+    private(set) var backup = HistoryStore.readBackup()
+    private(set) var backupError: String?
+    var isShowingChanges = false
     var showsShortSleeps = false
     private(set) var archiveWarning: String?
     private(set) var source = HistorySource.thisMac
@@ -131,7 +134,9 @@ final class AppModel {
 
     private func note(_ settings: SettingsSnapshot, at date: Date) {
         // Not while removing the app: its files may be on their way to the Trash.
-        guard var diary, !isRemoving, !settings.profiles.isEmpty else { return }
+        guard !isRemoving, !settings.profiles.isEmpty else { return }
+        backUp(settings, at: date)
+        guard var diary else { return }
         let scopes = settings.profiles.compactMap { SettingScope(rawValue: $0.source) }
         var now = settings.watched.merging(sleepActions.watched(scopes)) { $1 }
         now[SettingID(.wholeMac, "smartpowernap")] = smartPowerNapOff ? "0" : "1"
@@ -139,6 +144,29 @@ final class AppModel {
         self.diary = diary
         // Losing a note isn't worth interrupting anyone for.
         try? HistoryStore.write(diary)
+    }
+
+    private func backUp(_ settings: SettingsSnapshot, at date: Date) {
+        // Without the record of earlier changes, the values now may not be the originals.
+        guard ledgerError == nil else { return }
+        let original = backup ?? SettingsBackup(of: settings, smartPowerNapOn: !smartPowerNapOff, ledger: ledger, date: date)
+        do {
+            try HistoryStore.save(original)
+            backup = original
+            backupError = nil
+        } catch {
+            backupError = "The backup couldn't be saved: \(error.localizedDescription)"
+        }
+    }
+
+    var backupChanges: [SettingChange] { backup?.changes(from: settings) ?? [] }
+
+    var changeEntries: [ChangeEntry] {
+        ChangeEntry.list(diary: diary, ledger: ledger, smartNapChanges: Self.smartNapChanges)
+    }
+    private static var smartNapChanges: [Date] {
+        get { (UserDefaults.standard.array(forKey: "smartNapChanges") as? [Date]) ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "smartNapChanges") }
     }
 
     /// The setting changes made before each card, for this Mac's own log or the example.
@@ -249,6 +277,7 @@ final class AppModel {
             guard try SettingsChanger.runAsAdministrator(
                 wantOff ? SmartPowerNap.turnOffCommand : SmartPowerNap.restoreCommand,
                 prompt: "Wake Trace wants to change Smart Power Nap.") else { return }
+            Self.smartNapChanges.append(Date())
             refreshStatus()
             if smartPowerNapOff == wantOff { turnedSmartNapOff = wantOff }
             smartNapMessage = smartPowerNapOff == wantOff
@@ -343,6 +372,11 @@ final class AppModel {
                 addTestPowerNap()
                 if UserDefaults.standard.bool(forKey: "testRemove") { isRemoving = true }
                 openTestReview()
+                if UserDefaults.standard.bool(forKey: "testChanges") { isShowingChanges = true }
+                if UserDefaults.standard.bool(forKey: "testGoBack"), !didOpenTestReview, !backupChanges.isEmpty {
+                    didOpenTestReview = true
+                    review(backupChanges)
+                }
                 #endif
             case .failure(let error):
                 settingsError = error.localizedDescription

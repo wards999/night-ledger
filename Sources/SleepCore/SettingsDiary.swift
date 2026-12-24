@@ -23,6 +23,8 @@ public struct SettingsDiary: Equatable, Codable, Sendable {
     public private(set) var notes: [Note] = []
     private var seen: [SettingID: String] = [:]
     private var seenAt: Date?
+    /// The first look. Changes made before it are unknown here.
+    public private(set) var began: Date?
 
     public init(notes: [Note] = []) { self.notes = notes }
 
@@ -37,6 +39,7 @@ public struct SettingsDiary: Equatable, Codable, Sendable {
             seen[id] = value
         }
         seenAt = date
+        began = began ?? date
     }
 
     /// The changes made between each card and the one before it. `cards` must be oldest first.

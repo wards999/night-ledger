@@ -12,6 +12,7 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 - Coming in 0.6: a "Didn't sleep" card when the screen was off for an hour or more but the Mac stayed awake, naming the apps responsible
 - Coming in 0.6: a "Woke straight away" card when sleep ended by itself within a minute, with what ended it
 - Coming in 0.6: each night compared with your usual, and the sleep settings that changed before it, whoever changed them, so you can see whether a change helped
+- Coming in 0.6: a backup of your sleep settings, made the first time you open the app and never overwritten, with a button to go back to it, and a dated list of every change and whether Wake Trace or something else made it
 - Coming in 0.6: warnings when the Mac got too hot, woke constantly or stayed awake a long time during sleep
 - Repeat causes across nights
 - Reports as plain text or Markdown, shown to you before you copy or save them

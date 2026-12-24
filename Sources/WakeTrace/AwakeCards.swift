@@ -167,18 +167,11 @@ struct ChangesList: View {
                 ForEach(notes, id: \.change.id) { note in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(note.text)
-                        Text(when(note)).font(.caption).foregroundStyle(.secondary)
+                        Text(note.when).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
         }
-    }
-
-    private func when(_ note: SettingsDiary.Note) -> String {
-        func shown(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
-        // A long gap means Wake Trace wasn't running when it changed.
-        return note.date.timeIntervalSince(note.since) < 86_400 ? "Noticed \(shown(note.date))"
-            : "Changed between \(shown(note.since)) and \(shown(note.date))"
     }
 }
 

@@ -6,6 +6,24 @@ enum HistoryStore {
     static let folder = Archive.folder(in: .applicationSupportDirectory)
     static let file = folder.appending(path: "history.json")
 
+    private static let backupFile = folder.appending(path: "original-settings.json")
+    private static let backupKey = "originalSettings"
+
+    /// Kept in two places, so losing one doesn't lose the original values.
+    static func readBackup() -> SettingsBackup? {
+        [try? Data(contentsOf: backupFile), UserDefaults.standard.data(forKey: backupKey)]
+            .compactMap { $0.flatMap { try? JSONDecoder().decode(SettingsBackup.self, from: $0) } }.first
+    }
+
+    /// Fills in whichever copy is missing. One that exists is never replaced, even if damaged.
+    static func save(_ backup: SettingsBackup) throws {
+        let data = try JSONEncoder().encode(backup)
+        if UserDefaults.standard.data(forKey: backupKey) == nil { UserDefaults.standard.set(data, forKey: backupKey) }
+        guard !FileManager.default.fileExists(atPath: backupFile.path) else { return }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: backupFile, options: .atomic)
+    }
+
     private static let diaryFile = folder.appending(path: "settings-diary.json")
 
     static func readDiary() throws -> SettingsDiary {

@@ -177,7 +177,7 @@ private struct NightCard: View {
                 Label(verdict, systemImage: verdict.hasPrefix("More") ? "arrow.up.right" : "arrow.down.right")
             }
             HStack {
-                Text(NightText.wakes(night.backgroundWakes.count))
+                Text(NightText.wakes(night.backgroundWakes.count)).lineLimit(1).layoutPriority(1)
                 if let top = night.causes.first { Text((night.causes.count > 1 ? "· mostly " : "· ") + top.cause.title).lineLimit(1) }
             }
             .font(.callout)

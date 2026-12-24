@@ -137,4 +137,46 @@ final class UsualTests: XCTestCase {
         XCTAssertEqual(choice, SourceChoice(mains: true))
         XCTAssertTrue(choice.isAny)
     }
+
+    // MARK: Backup and the list of changes
+
+    private func snapshot(_ values: [String: String]) -> SettingsSnapshot {
+        SettingsSnapshot(profiles: [PowerProfile(source: "Battery Power", settings: values.map { PowerSetting(key: $0.key, value: $0.value) })])
+    }
+
+    func testBackupGoesBackToTheFirstValues() throws {
+        let timer = SettingID(.battery, "sleep")
+        var ledger = ChangeLedger()
+        ledger.add([SettingChange(womp, from: "1", to: "0"), SettingChange(timer, from: "5", to: "10")])
+        // An earlier version turned womp off. Something else has changed the timer since.
+        let start = snapshot(["womp": "0", "sleep": "20", "hibernatemode": "3"])
+        let backup = SettingsBackup(of: start, smartPowerNapOn: true, ledger: ledger, date: Date(timeIntervalSince1970: 1000))
+        XCTAssertEqual(backup.values[womp], "1")
+        XCTAssertEqual(backup.values[timer], "20")
+        XCTAssertTrue(backup.smartPowerNapWasOn)
+        XCTAssertEqual(try JSONDecoder().decode(SettingsBackup.self, from: JSONEncoder().encode(backup)), backup)
+
+        let changes = backup.changes(from: snapshot(["womp": "0", "sleep": "45"])) // One is no longer offered.
+        XCTAssertEqual(changes, [SettingChange(timer, from: "45", to: "20"), SettingChange(womp, from: "0", to: "1")])
+        XCTAssertNoThrow(try SettingCommand.arguments(for: changes))
+        XCTAssertTrue(backup.changes(from: snapshot(["womp": "1", "sleep": "20"])).isEmpty)
+    }
+
+    func testListSaysWhoMadeEachChange() {
+        let start = Date(timeIntervalSince1970: 1000)
+        let smart = SettingsBackup.smartPowerNap
+        var ledger = ChangeLedger()
+        ledger.add([SettingChange(womp, from: "0", to: "1")], date: start - 500) // Before there was a diary.
+        var diary = SettingsDiary()
+        diary.look([womp: "1", nap: "1", smart: "1"], at: start)
+        ledger.add([SettingChange(womp, from: "1", to: "0")], date: start + 5)
+        diary.look([womp: "0"], at: start + 10)
+        diary.look([nap: "0"], at: start + 20)
+        diary.look([smart: "0"], at: start + 30)
+        diary.look([smart: "1"], at: start + 40)
+        let list = ChangeEntry.list(diary: diary, ledger: ledger, smartNapChanges: [start + 25])
+        XCTAssertEqual(list.map(\.note.change.id), [smart, smart, nap, womp, womp])
+        XCTAssertEqual(list.map(\.madeHere), [false, true, false, true, true])
+        XCTAssertEqual(ChangeEntry.list(diary: nil, ledger: ledger, smartNapChanges: []).count, 2)
+    }
 }
