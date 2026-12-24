@@ -4,13 +4,13 @@ A Mac app that shows why your Mac woke up and what is keeping it awake. Requires
 
 It was called Night Ledger up to version 0.4. Saved history and settings carry over.
 
-**Status: early version 0.6.** It changes a setting only after you review the change and enter your Mac password. It uses the network only when you choose Check for Updates.
+**Status: early version 0.5.** It changes a setting only after you review the change and enter your Mac password. It uses the network only when you choose Check for Updates.
 
-**[Download the newest version](https://github.com/wards999/wake-trace/releases)**, open the disk image and drag Wake Trace onto Applications.
+**[Download the newest version](https://github.com/wards999/wake-trace/releases)**, then follow [Install](#install). To take it off again, see [Uninstall](#uninstall).
 
 - A card for each night: battery lost, drain rating, background wakes, causes and settings to check
-- A "Didn't sleep" card when the screen was off for an hour or more but the Mac stayed awake, naming the apps responsible
-- A "Woke straight away" card when sleep ended by itself within a minute, with what ended it
+- Coming in 0.6: a "Didn't sleep" card when the screen was off for an hour or more but the Mac stayed awake, naming the apps responsible
+- Coming in 0.6: a "Woke straight away" card when sleep ended by itself within a minute, with what ended it
 - Repeat causes across nights
 - Reports as plain text or Markdown, shown to you before you copy or save them
 - Sleep and wake history with plain-English causes, filters and search
@@ -25,6 +25,39 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 The app keeps its own copy of this Mac's sleep history, because macOS normally shows only seven days. It stays on your Mac, in `~/Library/Application Support/Wake Trace/history.json`. Nights are only added while the app is running or when you open it, so open it at least weekly. Delete that file to forget the saved history.
 
 It reads Apple's undocumented `pmset` log, so a macOS update may change what it can understand. Lines it can't place are counted, not hidden.
+
+## Install
+
+1. If you use another app that turns Wi-Fi or Bluetooth off during sleep, turn those options off in it first, so the two don't interfere.
+2. Download the `.dmg` file from the [releases page](https://github.com/wards999/wake-trace/releases). If you have Night Ledger, quit it.
+3. Open the download and drag **Wake Trace** onto **Applications**.
+4. Open Wake Trace. macOS blocks it the first time, because it isn't notarised by Apple.
+5. Go to **System Settings > Privacy & Security**, scroll down, choose **Open Anyway** and enter your password.
+6. Click the moon in the menu bar, then **Open Wake Trace**.
+7. In **Settings**, turn on **Open at login** so your nights keep being recorded.
+8. Leave the other settings alone for two or three nights, to see what is normal for your Mac. Then change one thing at a time.
+
+If you had Night Ledger, move it to the Trash once Wake Trace shows your history. Later versions can install themselves: choose **Check for Updates**.
+
+## Uninstall
+
+macOS stores the sleep settings, so deleting the app doesn't put them back. Do that first.
+
+1. In **Settings**, choose **Undo All** and confirm. If it is greyed out, there is nothing to undo.
+2. Under **While asleep**, turn off the Wi-Fi, Bluetooth and external drive options.
+3. If Smart Power Nap shows **Restore**, choose it. It takes effect after a restart.
+4. Turn off **Open at login**.
+5. Choose **Quit** from the moon in the menu bar, then drag Wake Trace from Applications to the Trash.
+6. Restart the Mac, and check that Wi-Fi and Bluetooth are on.
+
+Scheduled wakes you cancelled can't be put back by the app. Whatever booked them may do so again.
+
+To remove what it saved as well, in Finder choose **Go > Go to Folder** and move these to the Trash. This deletes your saved sleep history.
+
+- `~/Library/Application Support/Wake Trace`
+- `~/Library/Preferences/io.github.wards999.night-ledger.plist`
+
+Already deleted the app? Install it again and follow the steps from the top. It remembers what it changed, unless you deleted those files.
 
 ## Build it yourself
 
