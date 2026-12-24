@@ -36,8 +36,14 @@ public struct Blocker: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// Matched loosely, because Apple doesn't document the wording.
+    public var isInternetSharing: Bool {
+        (process + " " + reason).lowercased().replacingOccurrences(of: " ", with: "").contains("internetsharing")
+    }
+
     public var explanation: String {
-        switch process {
+        if isInternetSharing { return "Internet Sharing is on, so this Mac stays awake to share its connection." }
+        return switch process {
         case "powerd": "macOS itself. This is normal while the screen is on."
         case "coreaudiod": "Sound is playing, or an app is holding the speakers or microphone open."
         case "caffeinate": "A keep-awake command is running, often started by another app or script."

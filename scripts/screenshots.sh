@@ -113,6 +113,8 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   WAIT=20 shoot applied --args -section settings -testReview YES -testApply YES
   echo "APPLIED: $(pmset -g custom | grep -E '^ (sleep|displaysleep) ' | tr -s ' ' | tr '\n' ';')"
   sudo security authorizationdb write system.privilege.admin < build/admin-right.plist
+  # The app must have noticed both changes for its diary.
+  python3 -c 'import json,sys; n=[x["change"]["id"]["key"] for x in json.load(open(sys.argv[1]))["notes"]]; print("DIARY:", n); assert sorted(n)==["displaysleep","sleep"]' "$support/Wake Trace/settings-diary.json"
   shoot undo-offered --args -section settings
 
   sudo pmset schedule wake "03/01/30 03:00:00" "Example alarm"
@@ -174,6 +176,7 @@ fi
 shoot power-nap-review --args -section settings -testReview YES -testNap 1
 shoot power-nap-off --args -section settings -testNap 0
 shoot night-card --args -example YES -card night
+shoot awake-card --args -example YES -card awake
 shoot instant-card --args -example YES -card instant
 for section in nights repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
@@ -202,7 +205,9 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   [ "$(values)" = "$original" ]
   if defaults read "$override" CoreSmartPowerNap 2> /dev/null; then echo "REMOVE: Smart Power Nap still off"; exit 1; fi
   fail() { echo "REMOVE: failed: $1"; exit 1; }
-  [ "$(defaults read io.github.wards999.night-ledger bluetoothOffInSleep)" = 0 ] || fail "Bluetooth option still on"
+  for source in OnBattery OnMains; do
+    [ "$(defaults read io.github.wards999.night-ledger "bluetoothOffInSleep$source")" = 0 ] || fail "Bluetooth option still on"
+  done
   grep -q "Login item: false" update/remove.log || fail "still opens at login"
   [ -f "$support/Wake Trace/history.json" ] || fail "history was lost"
   echo "REMOVED: app gone, every setting back, history kept"

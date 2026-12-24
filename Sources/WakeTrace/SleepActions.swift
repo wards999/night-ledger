@@ -7,14 +7,35 @@ import SleepCore
 /// only while Wake Trace is running.
 @MainActor @Observable
 final class SleepActions {
-    var wifiOff = UserDefaults.standard.bool(forKey: "wifiOffInSleep") {
-        didSet { UserDefaults.standard.set(wifiOff, forKey: "wifiOffInSleep") }
+    var wifiOff = SourceChoice(saved: "wifiOffInSleep") {
+        didSet {
+            wifiOff.save("wifiOffInSleep")
+            changed()
+        }
     }
-    var bluetoothOff = UserDefaults.standard.bool(forKey: "bluetoothOffInSleep") {
-        didSet { UserDefaults.standard.set(bluetoothOff, forKey: "bluetoothOffInSleep") }
+    var bluetoothOff = SourceChoice(saved: "bluetoothOffInSleep") {
+        didSet {
+            bluetoothOff.save("bluetoothOffInSleep")
+            changed()
+        }
     }
     var drivesOff = UserDefaults.standard.bool(forKey: "drivesOffInSleep") {
-        didSet { UserDefaults.standard.set(drivesOff, forKey: "drivesOffInSleep") }
+        didSet {
+            UserDefaults.standard.set(drivesOff, forKey: "drivesOffInSleep")
+            changed()
+        }
+    }
+    /// Called after any of the choices above changes.
+    @ObservationIgnored var changed: @MainActor () -> Void = {}
+
+    /// These choices in the same form as macOS's settings, for the diary.
+    func watched(_ scopes: [SettingScope]) -> [SettingID: String] {
+        var found = [SettingID(.wholeMac, "drivesOffInSleep"): drivesOff ? "1" : "0"]
+        for scope in scopes {
+            found[SettingID(scope, "wifiOffInSleep")] = wifiOff[scope] ? "1" : "0"
+            found[SettingID(scope, "bluetoothOffInSleep")] = bluetoothOff[scope] ? "1" : "0"
+        }
+        return found
     }
     private(set) var radioProblem: String?
     private var driveProblem: String?
@@ -96,12 +117,13 @@ final class SleepActions {
                 _ = ExternalDrives.unmount(drive, limit: deadline.timeIntervalSinceNow)
             }
         }
-        if wifiOff { wifi.beforeSleep() }
-        if bluetoothOff { bluetooth.beforeSleep() }
+        let source = MacReader.currentPowerSource()
+        if wifiOff.applies(on: source) { wifi.beforeSleep() }
+        if bluetoothOff.applies(on: source) { bluetooth.beforeSleep() }
     }
 
     func turnEverythingOff() {
-        (wifiOff, bluetoothOff, drivesOff) = (false, false, false)
+        (wifiOff, bluetoothOff, drivesOff) = (SourceChoice(), SourceChoice(), false)
         restore()
     }
 
@@ -109,6 +131,20 @@ final class SleepActions {
         let failed = [(wifi.restore(), "Wi-Fi"), (bluetooth.restore(), "Bluetooth")].filter { !$0.0 }.map(\.1)
         restoreDrives()
         radioProblem = failed.isEmpty ? nil : "\(failed.joined(separator: " and ")) didn't come back on after sleep. Turn it on in Control Center."
+    }
+}
+
+private extension SourceChoice {
+    /// Up to 0.5 there was one choice for both, so that is the starting point.
+    init(saved key: String) {
+        let saved = UserDefaults.standard, both = saved.bool(forKey: key)
+        self.init(battery: saved.object(forKey: key + "OnBattery") as? Bool ?? both,
+                  mains: saved.object(forKey: key + "OnMains") as? Bool ?? both)
+    }
+
+    func save(_ key: String) {
+        UserDefaults.standard.set(battery, forKey: key + "OnBattery")
+        UserDefaults.standard.set(mains, forKey: key + "OnMains")
     }
 }
 

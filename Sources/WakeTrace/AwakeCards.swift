@@ -72,6 +72,7 @@ struct AwakeDetail: View {
     let period: AwakePeriod
     /// This Mac is set never to sleep by itself now, which may not have been so then.
     let neverSleeps: Bool
+    let changes: [SettingsDiary.Note]
     let openSettings: () -> Void
 
     var body: some View {
@@ -100,6 +101,7 @@ struct AwakeDetail: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            ChangesList(notes: changes)
             if neverSleeps {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Settings to check").font(.headline)
@@ -114,6 +116,7 @@ struct AwakeDetail: View {
 
 struct InstantDetail: View {
     let wakes: InstantWakes
+    let changes: [SettingsDiary.Note]
 
     var body: some View {
         Page(title: day(wakes.start), badge: Badge("Woke straight away", .orange)) {
@@ -145,10 +148,37 @@ struct InstantDetail: View {
                     .help(sleep.events.last?.rawMessage ?? "")
                 }
             }
+            ChangesList(notes: changes)
             Text("If this keeps happening, unplug devices one at a time to find the one responsible.")
                 .foregroundStyle(.secondary)
         }
         .id(wakes.id)
+    }
+}
+
+/// Settings changed since the card before, so their effect can be judged.
+struct ChangesList: View {
+    let notes: [SettingsDiary.Note]
+
+    var body: some View {
+        if !notes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Settings changed before this").font(.headline)
+                ForEach(notes, id: \.change.id) { note in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(note.text)
+                        Text(when(note)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func when(_ note: SettingsDiary.Note) -> String {
+        func shown(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
+        // A long gap means Wake Trace wasn't running when it changed.
+        return note.date.timeIntervalSince(note.since) < 86_400 ? "Noticed \(shown(note.date))"
+            : "Changed between \(shown(note.since)) and \(shown(note.date))"
     }
 }
 

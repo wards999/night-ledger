@@ -71,9 +71,23 @@ struct AwakeView: View {
                 Label(error, systemImage: "exclamationmark.triangle")
             }
             if let message = model.quitMessage { Label(message, systemImage: "info.circle") }
-            if model.neverSleepsByItself {
-                Label("This Mac is set never to sleep by itself on \(model.powerSource ?? "this power source").",
-                      systemImage: "exclamationmark.triangle")
+            SwiftUI.Section("Settings that stop sleep") {
+                if let error = model.settingsError {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                } else if model.sleepStoppers.isEmpty {
+                    Text("No sleep setting is stopping this Mac sleeping.").foregroundStyle(.secondary)
+                }
+                ForEach(model.sleepStoppers) { stopper in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Label(stopper.title, systemImage: "exclamationmark.triangle").font(.headline)
+                            Text(stopper.detail)
+                        }
+                        Spacer()
+                        Button(stopper.fix.to == "0" ? "Allow Sleep…" : "Set to \(stopper.fix.to) Minutes…") { model.review([stopper.fix]) }
+                    }
+                    .padding(.vertical, 4)
+                }
             }
             group(.system, empty: "No app is keeping this Mac awake.")
             group(.display, empty: "No app is keeping the screen on.")
@@ -91,7 +105,7 @@ struct AwakeView: View {
             ForEach(items) { blocker in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
-                        Text(blocker.process).font(.headline)
+                        Text(blocker.isInternetSharing ? "Internet Sharing" : blocker.process).font(.headline)
                         Spacer()
                         if let since = blocker.since {
                             Text("since \(since.formatted(date: .abbreviated, time: .shortened))")
@@ -99,6 +113,11 @@ struct AwakeView: View {
                         }
                     }
                     Text(blocker.explanation)
+                    if blocker.isInternetSharing {
+                        Button("Open Sharing Settings") {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.Sharing-Settings.extension") { NSWorkspace.shared.open(url) }
+                        }
+                    }
                     if let app = MacReader.quittableApp(blocker) {
                         Button("Quit \(app.localizedName ?? blocker.process)") { model.quit(app) }
                     }

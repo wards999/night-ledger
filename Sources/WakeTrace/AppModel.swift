@@ -43,6 +43,10 @@ final class AppModel {
     private(set) var nights: [Night] = []
     private(set) var awakePeriods: [AwakePeriod] = []
     private(set) var instantWakes: [InstantWakes] = []
+    /// What is normal for this Mac, for each night that has earlier ones to compare with.
+    private(set) var usual: [Int: Usual] = [:]
+    /// Nil if the saved one couldn't be read. It is then left alone, not overwritten.
+    private(set) var diary = try? HistoryStore.readDiary()
     var showsShortSleeps = false
     private(set) var archiveWarning: String?
     private(set) var source = HistorySource.thisMac
@@ -98,11 +102,51 @@ final class AppModel {
         // A Mac that never slept sends no wake, so also look when its screen comes on after an hour.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.screenOff = Date() }
+            MainActor.assumeIsolated {
+                self?.screenOff = Date()
+                self?.lookAtSettings()
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lookAtSettings() }
+        }
+        sleepActions.changed = { [weak self] in
+            guard let self else { return }
+            note(settings, at: Date())
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.screenCameOn() }
+        }
+    }
+
+    /// Finds changes made elsewhere, such as in System Settings, before the Mac sleeps with them.
+    private func lookAtSettings() {
+        let date = Date()
+        Task {
+            if let now = await Task.detached(operation: { try? SettingsChanger.snapshot() }).value { note(now, at: date) }
+        }
+    }
+
+    private func note(_ settings: SettingsSnapshot, at date: Date) {
+        // Not while removing the app: its files may be on their way to the Trash.
+        guard var diary, !isRemoving, !settings.profiles.isEmpty else { return }
+        let scopes = settings.profiles.compactMap { SettingScope(rawValue: $0.source) }
+        var now = settings.watched.merging(sleepActions.watched(scopes)) { $1 }
+        now[SettingID(.wholeMac, "smartpowernap")] = smartPowerNapOff ? "0" : "1"
+        diary.look(now, at: date)
+        self.diary = diary
+        // Losing a note isn't worth interrupting anyone for.
+        try? HistoryStore.write(diary)
+    }
+
+    /// The setting changes made before each card, for this Mac's own log or the example.
+    func changes(before cards: [SleepCard]) -> [SleepCard.ID: [SettingsDiary.Note]] {
+        switch source {
+        case .thisMac: diary?.changes(before: cards) ?? [:]
+        case .example: ExampleLog.diary.changes(before: cards)
+        case .file: [:]
         }
     }
 
@@ -131,13 +175,15 @@ final class AppModel {
         return Advice.suggestions(for: night, profile: profile)
     }
 
-    /// The current power source won't let the Mac sleep by itself.
-    var neverSleepsByItself: Bool {
-        settings.sleepDisabled || settings.profiles.first { $0.source == powerSource }?.value("sleep") == "0"
-    }
+    /// Settings that stop the Mac sleeping by itself on the current power source.
+    var sleepStoppers: [SleepStopper] { SleepStopper.find(in: settings, source: powerSource) }
+    var neverSleepsByItself: Bool { !sleepStoppers.isEmpty }
 
-    var shouldPairWifiWithPowerNap: Bool {
-        settings.profiles.contains { $0.value("powernap") == "0" } && sleepActions.hasWifi && !sleepActions.wifiOff
+    /// Power sources with Power Nap off but Wi-Fi left on during sleep.
+    var scopesNeedingWifiOff: [SettingScope] {
+        guard sleepActions.hasWifi else { return [] }
+        return settings.profiles.filter { $0.value("powernap") == "0" }
+            .compactMap { SettingScope(rawValue: $0.source) }.filter { !sleepActions.wifiOff[$0] }
     }
 
     var pendingChanges: [SettingChange] {
@@ -240,7 +286,7 @@ final class AppModel {
         let number = loadNumber
         isLoading = true
         historyError = nil
-        if source != newSource { (history, nights, awakePeriods, instantWakes) = (SleepHistory(), [], [], []) }
+        if source != newSource { (history, nights, awakePeriods, instantWakes, usual) = (SleepHistory(), [], [], [], [:]) }
         source = newSource
         if newSource == .thisMac { lastRead = Date() }
         Task {
@@ -249,20 +295,22 @@ final class AppModel {
                     let (log, warning) = try read()
                     let history = HistoryBuilder.build(from: log)
                     let nights = NightBuilder.nights(in: history)
-                    return (history, nights, AwakeBuilder.periods(in: log.entries), InstantWakes.find(in: nights), warning)
+                    return (history, nights, AwakeBuilder.periods(in: log.entries), InstantWakes.find(in: nights),
+                            Usual.find(in: nights), warning)
                 }
             }.value
             Memory.giveBack() // The log can be large.
             guard number == loadNumber else { return }
             isLoading = false
             switch result {
-            case .success(let loaded): (history, nights, awakePeriods, instantWakes, archiveWarning) = loaded
+            case .success(let loaded): (history, nights, awakePeriods, instantWakes, usual, archiveWarning) = loaded
             case .failure(let error): historyError = error.localizedDescription
             }
         }
     }
 
     func refreshStatus() {
+        let date = Date()
         powerSource = MacReader.currentPowerSource()
         smartPowerNapOff = SmartPowerNap.isTurnedOff(FileManager.default.contents(atPath: SmartPowerNap.file))
         do {
@@ -290,6 +338,7 @@ final class AppModel {
                 self.settings = settings
                 self.schedule = schedule
                 settingsError = nil
+                note(settings, at: date)
                 #if SCREENSHOTS
                 addTestPowerNap()
                 if UserDefaults.standard.bool(forKey: "testRemove") { isRemoving = true }
@@ -307,6 +356,9 @@ final class AppModel {
     /// Virtual machines have no Power Nap or Wi-Fi, so pretend: `-testNap 0` or `-testNap 1`.
     private func addTestPowerNap() {
         guard let value = UserDefaults.standard.string(forKey: "testNap") else { return }
+        if !settings.profiles.contains(where: { $0.source == "Battery Power" }), let first = settings.profiles.first {
+            settings.profiles.append(PowerProfile(source: "Battery Power", settings: first.settings))
+        }
         for index in settings.profiles.indices {
             settings.profiles[index].settings.append(PowerSetting(key: "powernap", value: value))
         }

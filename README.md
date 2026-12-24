@@ -11,12 +11,14 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 - A card for each night: battery lost, drain rating, background wakes, causes and settings to check
 - Coming in 0.6: a "Didn't sleep" card when the screen was off for an hour or more but the Mac stayed awake, naming the apps responsible
 - Coming in 0.6: a "Woke straight away" card when sleep ended by itself within a minute, with what ended it
+- Coming in 0.6: each night compared with your usual, and the sleep settings that changed before it, whoever changed them, so you can see whether a change helped
+- Coming in 0.6: warnings when the Mac got too hot, woke constantly or stayed awake a long time during sleep
 - Repeat causes across nights
 - Reports as plain text or Markdown, shown to you before you copy or save them
 - Sleep and wake history with plain-English causes, filters and search
-- What is keeping the Mac or its screen awake now, with a Quit button for apps
+- What is keeping the Mac or its screen awake now, with a Quit button for apps. From 0.6 it also shows sleep settings that stop the Mac sleeping, and names Internet Sharing
 - Sleep settings for battery and mains, side by side, with switches, a review step and undo back to your own earlier values
-- Experimental, off by default: Wi-Fi and Bluetooth off during sleep, external drives disconnected during sleep, and an unofficial off switch for Smart Power Nap
+- Experimental, off by default: Wi-Fi and Bluetooth off during sleep (separately for battery and mains from 0.6), external drives disconnected during sleep, and an unofficial off switch for Smart Power Nap
 - Scheduled wakes, which you can cancel
 - Runs from the menu bar. Click the moon for a summary of the last sleep, and open the full window from there. The Dock icon shows only while the window is open, and closing the window leaves the app running. Open at login, in Settings, starts it quietly with the Mac
 - Check for Updates, in Settings, the Wake Trace menu and the menu bar item: asks GitHub for the list of releases. If there is a newer one, Update Now downloads it, checks it against the SHA-256 fingerprint GitHub publishes, replaces the app and reopens it. Nothing is checked or installed unless you ask

@@ -31,6 +31,8 @@ public enum CauseRules {
         (needles.map { $0.lowercased() }, Cause(category: category, title: title, explanation: explanation))
     }
 
+    static let tooHot = Cause(category: .system, title: "Too hot", explanation: "The Mac slept to cool down.")
+
     private static let sleepRules: [Rule] = [
         rule(["clamshell"], .user, "Lid closed", "The Mac slept because its lid was closed."),
         rule(["software sleep"], .user, "Sleep was requested",
@@ -42,7 +44,7 @@ public enum CauseRules {
              "The Mac went back to sleep after doing scheduled background tasks."),
         rule(["low power", "low battery"], .power, "Battery was low",
              "The Mac slept to protect itself because the battery was nearly empty."),
-        rule(["thermal"], .system, "Too hot", "The Mac slept to cool down."),
+        (["thermal"], tooHot),
     ]
 
     // Order matters: one line often names a chip and then the real cause, so the

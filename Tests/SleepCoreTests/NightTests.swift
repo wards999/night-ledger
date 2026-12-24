@@ -15,14 +15,14 @@ final class NightTests: XCTestCase {
     }
 
     func testExampleNights() {
-        XCTAssertEqual(example.count, 6)
-        XCTAssertEqual(example.map(\.isLidClose), [true, false, true, true, false, false])
+        XCTAssertEqual(example.count, 7)
+        XCTAssertEqual(example.map(\.isLidClose), [true, false, true, true, false, false, true])
         XCTAssertEqual(example[0].battery, .drained(from: 91, to: 76))
         XCTAssertEqual(example[0].backgroundWakes.count, 4)
         XCTAssertEqual(example[0].secondsAwake, 85)
         XCTAssertEqual(example[1].battery, .onMains)
         XCTAssertNil(example[1].rating)
-        XCTAssertEqual(example.map(\.rating), [.medium, nil, .high, .low, nil, nil])
+        XCTAssertEqual(example.map(\.rating), [.medium, nil, .high, .low, nil, nil, .high])
         XCTAssertEqual(example[2].percentPerHour!, 2.25, accuracy: 0.001)
         XCTAssertEqual(example[2].causes.first?.cause.title, "Bluetooth device")
         XCTAssertEqual(example[2].causes.first?.wakes, 2)

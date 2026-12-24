@@ -33,6 +33,17 @@ public enum Advice {
                    : "Check that Power Nap (wake for maintenance) is on, then try a night with Wi-Fi or Bluetooth off during sleep."),
                 fix: isOff ? profile.flatMap { SettingScope(rawValue: $0.source) }.map { SettingChange(SettingID($0, "powernap"), from: "0", to: "1") } : nil)
         }
+        if night.gotTooHot {
+            add("Got too hot",
+                "macOS put the Mac back to sleep to cool it down. Don't leave it asleep in a bag or under covers, and check what was running from the wakes listed here.")
+        }
+        if let longest = night.longWakes.compactMap(\.duration).max() {
+            let booked = Set(night.longWakes.compactMap(\.request?.process)).sorted()
+            add("Stayed awake a long time",
+                "One background wake lasted \(ReportWriter.duration(longest)). "
+                + (booked.isEmpty ? "" : "Booked by \(booked.joined(separator: ", ")). ")
+                + "A backup or a large update can do this once in a while. If it happens most nights, check Awake now for an app that never lets go.")
+        }
         for tally in night.causes {
             switch tally.cause.category {
             case .network:

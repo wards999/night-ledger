@@ -22,15 +22,20 @@ public struct ReportWriter {
     }
 
     /// `advice` supplies the settings to check for each night.
-    public func write(_ cards: [SleepCard], advice: (Night) -> [Suggestion]) -> String {
+    public func write(_ cards: [SleepCard], usual: [Int: Usual] = [:], changes: [SleepCard.ID: [SettingsDiary.Note]] = [:],
+                      advice: (Night) -> [Suggestion]) -> String {
         var lines = [heading("Sleep report", level: 1), ""]
         if cards.isEmpty { lines.append("No nights to report.") }
         for card in cards {
             switch card {
-            case .night(let night): lines += section(night, advice: advice(night)) + [""]
-            case .awake(let period): lines += section(period) + [""]
-            case .instant(let wakes): lines += section(wakes) + [""]
+            case .night(let night): lines += section(night, usual: usual[night.id], advice: advice(night))
+            case .awake(let period): lines += section(period)
+            case .instant(let wakes): lines += section(wakes)
             }
+            if let notes = changes[card.id] {
+                lines += ["", heading("Settings changed before this", level: 3), ""] + notes.map { item(escape($0.text)) }
+            }
+            lines.append("")
         }
         if cards.contains(where: { if case .night(let night) = $0 { night.rating != nil } else { false } }) {
             lines.append("Battery ratings: " + DrainRating.explanation)
@@ -38,7 +43,7 @@ public struct ReportWriter {
         return lines.joined(separator: "\n").trimmingCharacters(in: .newlines) + "\n"
     }
 
-    private func section(_ night: Night, advice: [Suggestion]) -> [String] {
+    private func section(_ night: Night, usual: Usual?, advice: [Suggestion]) -> [String] {
         var lines = [heading(dates.string(from: night.start), level: 2), ""]
         let began = night.isLidClose ? "Lid closed" : "Went to sleep"
         lines.append(item("\(began): \(times.string(from: night.start))"))
@@ -46,6 +51,8 @@ public struct ReportWriter {
                           ?? "Woke up: not recorded"))
         lines.append(item("Battery: \(Self.battery(night))"))
         lines.append(item("Background wakes: \(night.backgroundWakes.count), awake for \(Self.duration(night.secondsAwake)) in total"))
+        if let usual { lines += usual.comparison(with: night).map(item) }
+        if !night.warnings.isEmpty { lines.append(item("Warnings: " + night.warnings.map(\.rawValue).joined(separator: ", "))) }
 
         if !night.causes.isEmpty {
             lines += ["", heading("Causes", level: 3), ""]

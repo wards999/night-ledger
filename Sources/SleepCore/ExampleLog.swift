@@ -6,7 +6,29 @@ public enum ExampleLog {
         "2026-03-\(time) +0000 " + domain.padding(toLength: 20, withPad: " ", startingAt: 0) + "\t" + message
     }
 
-    public static let text = [
+    /// A bad night: many wakes, one of them long and hot.
+    private static let badNight: [String] = {
+        var lines = [
+            line("07 23:00:00", "Sleep", "Entering Sleep state due to 'Clamshell Sleep':TCPKeepAlive=active Using Batt (Charge:90%) 5400 secs"),
+            line("08 00:30:00", "DarkWake", "DarkWake from Deep Idle [CDNPB] : due to NUB.SPMI0Sw3IRQ nub-spmi0.0x02 rtc/SleepService Using BATT (Charge:88%) 1500 secs"),
+            line("08 00:55:00", "Sleep", "Entering Sleep state due to 'Dark Wake Thermal Emergency':TCPKeepAlive=active Using Batt (Charge:82%) 2100 secs"),
+        ]
+        for half in 3...13 {
+            let time = String(format: "08 %02d:%02d", half / 2, half % 2 * 30), charge = 83 - half
+            lines.append(line("\(time):00", "DarkWake", "DarkWake from Deep Idle [CDNP] : due to smc.sysState.Wake wifibt wlan E_TKO_TCP_DATA ARPT/ Using BATT (Charge:\(charge)%) 20 secs"))
+            lines.append(line("\(time):20", "Sleep", "Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using Batt (Charge:\(charge)%) 1780 secs"))
+        }
+        lines.append(line("08 07:00:00", "Wake", "Wake from Deep Idle [CDNVA] : due to smc.sysState.Wake lidopen HID Activity Using BATT (Charge:68%)"))
+        return lines
+    }()
+
+    /// Made the evening before the bad night.
+    public static let diary = SettingsDiary(notes: [
+        .init(since: Date(timeIntervalSince1970: 1772913000), date: Date(timeIntervalSince1970: 1772913600),
+              change: SettingChange(SettingID(.battery, "powernap"), from: "1", to: "0")),
+    ])
+
+    private static let start: [String] = [
         "PM ASL data store: /var/log/powermanagement",
         "",
         "Time stamp                Domain              \tMessage\tDuration\tDelay",
@@ -52,9 +74,12 @@ public enum ExampleLog {
         line("07 05:55:01", "Assertions", "PID 512(Example Player) Summary PreventUserIdleSystemSleep \"Playing a film\" 07:27:00  id:0x0x100000002 [System: PrevIdle]"),
         line("07 05:55:01", "Assertions", "PID 88(backupd) Summary PreventUserIdleSystemSleep \"Backing up\" 00:42:00  id:0x0x100000003 [System: PrevIdle]"),
         line("07 06:02:00", "Notification", "Display is turned on"),
+    ]
+
+    public static let text = (start + badNight + [
         "",
         "Showing all currently held IOKit power assertions",
         "Assertion status system-wide:",
         "   PreventUserIdleSystemSleep     1",
-    ].joined(separator: "\n")
+    ]).joined(separator: "\n")
 }

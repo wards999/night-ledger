@@ -6,6 +6,18 @@ enum HistoryStore {
     static let folder = Archive.folder(in: .applicationSupportDirectory)
     static let file = folder.appending(path: "history.json")
 
+    private static let diaryFile = folder.appending(path: "settings-diary.json")
+
+    static func readDiary() throws -> SettingsDiary {
+        guard FileManager.default.fileExists(atPath: diaryFile.path) else { return SettingsDiary() }
+        return try JSONDecoder().decode(SettingsDiary.self, from: Data(contentsOf: diaryFile))
+    }
+
+    static func write(_ diary: SettingsDiary) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(diary).write(to: diaryFile, options: .atomic)
+    }
+
     /// Two refreshes close together must not write over each other.
     private static let lock = NSLock()
 

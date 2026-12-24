@@ -97,7 +97,7 @@ struct RemoveSheet: View {
                              : "It is off, but Wake Trace has no record of doing that. Another app may have, or an older version of this one.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    if actions.wifiOff || actions.bluetoothOff || actions.drivesOff {
+                    if actions.wifiOff.isAny || actions.bluetoothOff.isAny || actions.drivesOff {
                         Label("Wi-Fi, Bluetooth and drives will be left alone during sleep.", systemImage: "checkmark.circle")
                     }
                     if model.loginItem.isOn { Label("Open at login will be turned off.", systemImage: "checkmark.circle") }

@@ -6,18 +6,21 @@ import UniformTypeIdentifiers
 struct ReportRequest: Identifiable {
     let id = UUID()
     let cards: [SleepCard]
+    let changes: [SleepCard.ID: [SettingsDiary.Note]]
 }
 
 /// Shows the whole report before it goes anywhere, because it can name apps on this Mac.
 struct ReportSheet: View {
     let cards: [SleepCard]
+    let usual: [Int: Usual]
+    let changes: [SleepCard.ID: [SettingsDiary.Note]]
     let advice: (Night) -> [Suggestion]
     @State private var format = ReportFormat.plainText
     @State private var isSaving = false
     @State private var status: String?
     @Environment(\.dismiss) private var dismiss
 
-    private var text: String { ReportWriter(format: format).write(cards, advice: advice) }
+    private var text: String { ReportWriter(format: format).write(cards, usual: usual, changes: changes, advice: advice) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -17,6 +17,11 @@ public struct PowerProfile: Identifiable, Equatable, Sendable {
     public var settings: [PowerSetting]
     public var id: String { source }
 
+    public init(source: String, settings: [PowerSetting]) {
+        self.source = source
+        self.settings = settings
+    }
+
     public func value(_ key: String) -> String? { settings.first { $0.key == key }?.value }
 }
 
@@ -126,12 +131,18 @@ public enum SettingInfo {
         "powermode": .init(icon: "speedometer", name: "Energy mode", help: "Automatic, Low Power or High Power."),
         "networkoversleep": .init(icon: "globe", name: "Network services in sleep", help: "Apple says changing this isn't supported."),
         "disablesleep": .init(icon: "cup.and.saucer.fill", name: "Never sleep at all", help: "Stops every kind of sleep, even with the lid closed."),
+        // Wake Trace's own options, so its record of changes can name them.
+        "wifiOffInSleep": .init(icon: "wifi", name: "Turn Wi-Fi off during sleep", help: "Done by Wake Trace."),
+        "bluetoothOffInSleep": .init(icon: "wave.3.right", name: "Turn Bluetooth off during sleep", help: "Done by Wake Trace."),
+        "drivesOffInSleep": .init(icon: "externaldrive.fill", name: "Disconnect external drives during sleep", help: "Done by Wake Trace."),
+        "smartpowernap": .init(icon: "powersleep", name: "Smart Power Nap (after a restart)", help: "Can wake the Mac about once an hour."),
         "Sleep On Power Button": .init(icon: "power", name: "Power button sleeps the Mac", help: "Whether pressing the power button starts sleep."),
     ]
     private static let minutes: Set = ["displaysleep", "sleep", "disksleep"]
     private static let switches: Set = [
         "womp", "powernap", "tcpkeepalive", "acwake", "lidwake", "ttyskeepawake", "proximitywake",
         "standby", "lessbright", "halfdim", "autorestart", "lowpowermode", "disablesleep", "Sleep On Power Button",
+        "wifiOffInSleep", "bluetoothOffInSleep", "drivesOffInSleep", "smartpowernap",
     ]
 
     public static func describe(_ key: String) -> Description {

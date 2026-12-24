@@ -31,6 +31,25 @@ public struct SleepSwitch {
     }
 }
 
+/// A choice made separately for battery and mains power.
+public struct SourceChoice: Equatable, Sendable {
+    public var battery: Bool
+    public var mains: Bool
+
+    public init(battery: Bool = false, mains: Bool = false) { (self.battery, self.mains) = (battery, mains) }
+
+    public var isAny: Bool { battery || mains }
+
+    /// A UPS is a battery too.
+    public subscript(scope: SettingScope) -> Bool {
+        get { scope == .battery || scope == .ups ? battery : mains }
+        set { if scope == .battery || scope == .ups { battery = newValue } else { mains = newValue } }
+    }
+
+    /// `source` as macOS names it. A Mac that reports none has no battery.
+    public func applies(on source: String?) -> Bool { self[source.flatMap(SettingScope.init) ?? .mains] }
+}
+
 /// Smart Power Nap has no official switch. This uses the override file people report using,
 /// which macOS reads at startup. The commands are fixed: nothing from outside goes into them.
 public enum SmartPowerNap {

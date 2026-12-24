@@ -55,6 +55,7 @@ struct NightsView: View {
 
     var body: some View {
         let cards = cards
+        let changes = model.changes(before: cards.reversed())
         let selected = cards.first { $0.id == selection } ?? cards.first
         VStack(spacing: 0) {
             LogStateView(model: model, isEmpty: cards.isEmpty,
@@ -66,7 +67,8 @@ struct NightsView: View {
                         LazyVStack(spacing: 8) {
                             ForEach(cards) { card in
                                 Button { selection = card.id } label: {
-                                    CardLabel(card: card, isSelected: card.id == selected?.id)
+                                    CardLabel(card: card, isSelected: card.id == selected?.id, usual: model.usual,
+                                              changes: changes[card.id]?.count ?? 0)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -76,11 +78,13 @@ struct NightsView: View {
                     .frame(width: 310)
                     Divider()
                     switch selected {
-                    case .night(let night): NightDetail(night: night, advice: model.advice(for: night)) { model.review([$0]) }
-                    case .awake(let period): AwakeDetail(period: period, neverSleeps: model.source == .thisMac && model.neverSleepsByItself) {
+                    case .night(let night): NightDetail(night: night, advice: model.advice(for: night), usual: model.usual[night.id],
+                                                         changes: changes[SleepCard.night(night).id] ?? []) { model.review([$0]) }
+                    case .awake(let period): AwakeDetail(period: period, neverSleeps: model.source == .thisMac && model.neverSleepsByItself,
+                                                           changes: changes[SleepCard.awake(period).id] ?? []) {
                         model.section = .settings
                     }
-                    case .instant(let wakes): InstantDetail(wakes: wakes)
+                    case .instant(let wakes): InstantDetail(wakes: wakes, changes: changes[SleepCard.instant(wakes).id] ?? [])
                     case nil: EmptyView()
                     }
                 }
@@ -105,13 +109,13 @@ struct NightsView: View {
         .navigationSubtitle(model.source.label)
         .toolbar {
             Menu("Report", systemImage: "square.and.arrow.up") {
-                Button("This Night…") { selected.map { report = ReportRequest(cards: [$0]) } }
-                Button("All Nights Shown…") { report = ReportRequest(cards: cards) }
+                Button("This Night…") { selected.map { report = ReportRequest(cards: [$0], changes: changes) } }
+                Button("All Nights Shown…") { report = ReportRequest(cards: cards, changes: changes) }
             }
             .disabled(cards.isEmpty)
             .help("Copy or save a report")
         }
-        .sheet(item: $report) { ReportSheet(cards: $0.cards, advice: model.advice) }
+        .sheet(item: $report) { ReportSheet(cards: $0.cards, usual: model.usual, changes: $0.changes, advice: model.advice) }
         .onChange(of: model.source) { selection = nil }
         #if SCREENSHOTS
         .onChange(of: model.isLoading) {
@@ -124,13 +128,20 @@ struct NightsView: View {
 private struct CardLabel: View {
     let card: SleepCard
     let isSelected: Bool
+    let usual: [Int: Usual]
+    /// How many settings changed since the card before.
+    let changes: Int
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 6) {
             switch card {
-            case .night(let night): NightCard(night: night)
+            case .night(let night): NightCard(night: night, verdict: usual[night.id]?.verdict(on: night))
             case .awake(let period): AwakeCard(period: period)
             case .instant(let wakes): InstantCard(wakes: wakes)
+            }
+            if changes > 0 {
+                Label(changes == 1 ? "1 setting changed before this" : "\(changes) settings changed before this", systemImage: "slider.horizontal.3")
+                    .font(.callout).foregroundStyle(.blue)
             }
         }
         .padding(12)
@@ -145,6 +156,7 @@ private struct CardLabel: View {
 
 private struct NightCard: View {
     let night: Night
+    let verdict: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -158,8 +170,11 @@ private struct NightCard: View {
                 .help(night.isLidClose ? "Slept because the lid was closed" : "Slept with the lid open, or without a lid")
             BatteryBar(night: night)
             Text(NightText.battery(night))
-            if night.wokeConstantly {
-                Label("Constant waking", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            ForEach(night.warnings, id: \.self) {
+                Label($0.rawValue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+            if let verdict {
+                Label(verdict, systemImage: verdict.hasPrefix("More") ? "arrow.up.right" : "arrow.down.right")
             }
             HStack {
                 Text(NightText.wakes(night.backgroundWakes.count))
@@ -218,6 +233,8 @@ private struct BatteryBar: View {
 private struct NightDetail: View {
     let night: Night
     let advice: [Suggestion]
+    let usual: Usual?
+    let changes: [SettingsDiary.Note]
     let fix: (SettingChange) -> Void
 
     var body: some View {
@@ -233,6 +250,20 @@ private struct NightDetail: View {
                     Text("\(NightText.wakes(night.backgroundWakes.count)), awake for \(ReportWriter.duration(night.secondsAwake)) in total")
                 }
 
+                if !night.warnings.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(night.warnings, id: \.self) {
+                            Label($0.rawValue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        }
+                    }
+                }
+                ChangesList(notes: changes)
+                if let usual {
+                    group("Compared with usual") {
+                        ForEach(usual.comparison(with: night), id: \.self) { Text($0) }
+                        Text(usual.basis).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 if !night.causes.isEmpty {
                     group("What woke it") {
                         ForEach(night.causes) { tally in
@@ -272,7 +303,8 @@ private struct NightDetail: View {
                                     .frame(width: 95, alignment: .leading)
                                 Text(wake.cause.title)
                                 Spacer()
-                                Text(wake.duration.map(ReportWriter.duration) ?? "–").foregroundStyle(.secondary)
+                                Text(wake.duration.map(ReportWriter.duration) ?? "–")
+                                    .foregroundStyle((wake.duration ?? 0) >= Night.longWake ? Color.orange : Color.secondary)
                                 Text(wake.charge.map { "\($0)%" } ?? "–").frame(width: 48, alignment: .trailing)
                             }
                             .help(wake.rawMessage)

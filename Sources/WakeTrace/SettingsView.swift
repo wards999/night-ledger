@@ -285,6 +285,13 @@ private struct SettingControl: View {
 private struct WhileAsleepView: View {
     @Bindable var model: AppModel
 
+    /// The same columns as the settings above.
+    private var scopes: [SettingScope] {
+        let found = model.settings.profiles.map(\.source).sorted().compactMap(SettingScope.init)
+        return found.isEmpty ? [.mains, .battery] : found
+    }
+    private var width: CGFloat { CGFloat(scopes.count * 154 - 24) }
+
     var body: some View {
         @Bindable var actions = model.sleepActions
         VStack(alignment: .leading, spacing: 10) {
@@ -293,12 +300,20 @@ private struct WhileAsleepView: View {
                 "Can wake the Mac about once an hour. The off switch is unofficial, needs a restart, and a macOS update may undo it.") {
                 Button(model.smartPowerNapOff ? "Restore…" : "Turn Off…") { model.isChangingSmartNap = true }
             }
+            HStack(spacing: 24) {
+                Spacer()
+                ForEach(scopes, id: \.self) { scope in
+                    Text(PowerProfile(source: scope.rawValue, settings: []).title + (scope.rawValue == model.powerSource ? " (now)" : ""))
+                        .frame(width: 130, alignment: .leading)
+                }
+            }
+            .font(.callout).foregroundStyle(.secondary)
             row(SettingIcon("wifi", .blue), "Turn Wi-Fi off during sleep",
                 actions.hasWifi ? "Stops network wakes. Find My and wake over Wi-Fi won't work while asleep." : "No Wi-Fi was found on this Mac.") {
-                Toggle("Turn Wi-Fi off during sleep", isOn: $actions.wifiOff).disabled(!actions.hasWifi)
+                toggles("Turn Wi-Fi off during sleep", $actions.wifiOff).disabled(!actions.hasWifi)
             }
-            if model.shouldPairWifiWithPowerNap {
-                Label("Power Nap (wake for maintenance) is off. On some Apple Silicon Macs that causes constant waking unless Wi-Fi is off during sleep too.",
+            if !model.scopesNeedingWifiOff.isEmpty {
+                Label("Power Nap (wake for maintenance) is off \(model.scopesNeedingWifiOff.map(\.title).formatted()). On some Apple Silicon Macs that causes constant waking unless Wi-Fi is off during sleep too.",
                       systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).font(.callout)
             }
@@ -306,13 +321,13 @@ private struct WhileAsleepView: View {
                 actions.hasBluetooth
                     ? "Stops headphones and other devices waking the Mac. A Bluetooth keyboard or mouse can't wake it either, so use the lid or power button."
                     : "This version of macOS doesn't offer a way to do this.") {
-                Toggle("Turn Bluetooth off during sleep", isOn: $actions.bluetoothOff).disabled(!actions.hasBluetooth)
+                toggles("Turn Bluetooth off during sleep", $actions.bluetoothOff).disabled(!actions.hasBluetooth)
             }
             row(SettingIcon("externaldrive.fill", .gray), "Disconnect external drives during sleep",
                 "Unmounts them before sleep and reconnects them after. A drive that is in use is left alone.") {
                 Toggle("Disconnect external drives during sleep", isOn: $actions.drivesOff)
             }
-            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. This only works while Wake Trace is running. You can close this window: it stays in the menu bar.")
+            Text("Wi-Fi, Bluetooth and drives come back when the Mac wakes fully. The choice depends on the power in use as the Mac goes to sleep. This only works while Wake Trace is running. You can close this window: it stays in the menu bar.")
                 .font(.caption).foregroundStyle(.secondary)
             if let problem = actions.problem ?? model.smartNapMessage {
                 Label(problem, systemImage: "info.circle")
@@ -328,6 +343,15 @@ private struct WhileAsleepView: View {
         }
     }
 
+    private func toggles(_ title: String, _ choice: Binding<SourceChoice>) -> some View {
+        HStack(spacing: 24) {
+            ForEach(scopes, id: \.self) { scope in
+                Toggle("\(title), \(scope.title)", isOn: Binding { choice.wrappedValue[scope] } set: { choice.wrappedValue[scope] = $0 })
+                    .frame(width: 130, alignment: .leading)
+            }
+        }
+    }
+
     private func row(_ icon: SettingIcon, _ title: String, _ help: String, @ViewBuilder control: () -> some View) -> some View {
         HStack(spacing: 10) {
             icon
@@ -336,7 +360,7 @@ private struct WhileAsleepView: View {
                 Text(help).font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            control().toggleStyle(.switch).labelsHidden().frame(width: 130, alignment: .leading).padding(.leading, 14)
+            control().toggleStyle(.switch).labelsHidden().frame(width: width, alignment: .leading).padding(.leading, 14)
         }
     }
 }
@@ -400,9 +424,9 @@ struct ReviewSheet: View {
                             }
                         }
                     }
-                    if offersWifi, !isDone {
+                    if !wifiScopes(changes).isEmpty, !isDone {
                         VStack(alignment: .leading, spacing: 3) {
-                            Toggle("Also turn Wi-Fi off during sleep (recommended with Power Nap off)", isOn: $alsoWifi)
+                            Toggle("Also turn Wi-Fi off during sleep \(wifiScopes(changes).map(\.title).formatted()) (recommended with Power Nap off)", isOn: $alsoWifi)
                             Text("Find My and wake over Wi-Fi won't work while asleep. Wake Trace must be running, so turn on Open at login too.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -435,8 +459,10 @@ struct ReviewSheet: View {
         #endif
     }
 
-    private var offersWifi: Bool {
-        changes.contains(where: \.turnsPowerNapOff) && model.sleepActions.hasWifi && !model.sleepActions.wifiOff
+    /// Where Power Nap is being turned off but Wi-Fi would stay on.
+    private func wifiScopes(_ changes: [SettingChange]) -> [SettingScope] {
+        guard model.sleepActions.hasWifi else { return [] }
+        return changes.filter(\.turnsPowerNapOff).map(\.id.scope).filter { !model.sleepActions.wifiOff[$0] }
     }
 
     private func display(_ change: SettingChange, _ value: String) -> String {
@@ -448,18 +474,16 @@ struct ReviewSheet: View {
         result = nil
         Task {
             do {
-                let addWifi = offersWifi && alsoWifi
+                let addWifi = alsoWifi
                 if let failed = try await model.apply(changes) {
                     isDone = true
                     // Only if Power Nap really is off now.
-                    let turnedWifiOff = addWifi && changes.contains { change in
-                        change.turnsPowerNapOff && !failed.contains { $0.id == change.id }
-                    }
-                    if turnedWifiOff { model.sleepActions.wifiOff = true }
+                    let scopes = addWifi ? wifiScopes(changes.filter { change in !failed.contains { $0.id == change.id } }) : []
+                    for scope in scopes { model.sleepActions.wifiOff[scope] = true }
                     result = failed.isEmpty ? "Done. macOS now reports the new values."
                         : "macOS didn't keep: " + failed.map { SettingInfo.describe($0.id.key).name }.joined(separator: ", ")
                             + ". This Mac may not support changing it."
-                    if turnedWifiOff { result? += " Wi-Fi will now turn off during sleep." }
+                    if !scopes.isEmpty { result? += " Wi-Fi will now turn off during sleep \(scopes.map(\.title).formatted())." }
                 } else {
                     result = "Cancelled. Nothing was changed."
                 }

@@ -130,7 +130,7 @@ final class AwakeTests: XCTestCase {
         let log = LogParser.parse(ExampleLog.text)
         let nights = NightBuilder.nights(in: HistoryBuilder.build(from: log))
         let cards = SleepCard.all(nights: nights, awake: AwakeBuilder.periods(in: log.entries), instant: InstantWakes.find(in: nights))
-        XCTAssertEqual(cards.map { $0.id.prefix { $0 != " " } }, ["night", "night", "night", "night", "instant", "awake"])
+        XCTAssertEqual(cards.map { $0.id.prefix { $0 != " " } }, ["night", "night", "night", "night", "instant", "awake", "night"])
         XCTAssertEqual(Set(cards.map(\.id)).count, cards.count)
 
         let text = ReportWriter(format: .markdown, timeZone: TimeZone(identifier: "UTC")!, locale: Locale(identifier: "en_GB"))
