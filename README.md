@@ -47,7 +47,7 @@ If you had Night Ledger, move it to the Trash once Wake Trace shows your history
 
 ## Close it or quit it
 
-- **Close the window but keep it running:** click the red button. From 0.6.1 there is also **Close to Menu Bar** at the bottom of the sidebar.
+- **Close the window but keep it running:** click the red button. **Close to Menu Bar** at the bottom of the sidebar does the same.
 - **Open it again:** click the moon in the menu bar, then **Open Wake Trace**.
 - **Stop it completely:** click the moon, then **Quit**. Wi-Fi, Bluetooth and drive options do nothing while it isn't running.
 
