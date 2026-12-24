@@ -158,6 +158,9 @@ private struct NightCard: View {
                 .help(night.isLidClose ? "Slept because the lid was closed" : "Slept with the lid open, or without a lid")
             BatteryBar(night: night)
             Text(NightText.battery(night))
+            if night.wokeConstantly {
+                Label("Constant waking", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
             HStack {
                 Text(NightText.wakes(night.backgroundWakes.count))
                 if let top = night.causes.first { Text((night.causes.count > 1 ? "· mostly " : "· ") + top.cause.title).lineLimit(1) }
@@ -255,7 +258,7 @@ private struct NightDetail: View {
                                 Text(suggestion.title)
                                 Text(suggestion.detail).font(.callout).foregroundStyle(.secondary)
                                 if let change = suggestion.fix {
-                                    Button("Turn Off…") { fix(change) }
+                                    Button(change.to == "0" ? "Turn Off…" : "Turn On…") { fix(change) }
                                 }
                             }
                         }

@@ -90,6 +90,44 @@ final class NightTests: XCTestCase {
         XCTAssertTrue(Advice.suggestions(for: example[1], profile: nil).contains { $0.title.contains("Charger") })
     }
 
+    /// A night with this many background wakes, evenly spaced.
+    private func night(wakes: Int, every seconds: Int) -> Night {
+        let start = Date(timeIntervalSince1970: 1_770_000_000)
+        func entry(_ after: Int, _ domain: String, _ message: String) -> LogEntry {
+            LogEntry(date: start.addingTimeInterval(TimeInterval(after)), domain: domain, message: message + " Using Batt (Charge:80%)")
+        }
+        let entries = [entry(0, "Sleep", "Entering Sleep state due to 'Idle Sleep'")] + (1...wakes).flatMap {
+            [entry($0 * seconds, "DarkWake", "DarkWake from Deep Idle [CDNP] : due to rtc/Maintenance"),
+             entry($0 * seconds + 1, "Sleep", "Entering Sleep state due to 'Maintenance Sleep'")]
+        } + [entry(30_000, "Wake", "Wake from Deep Idle [CDNVA] : due to HID Activity")]
+        return NightBuilder.nights(in: HistoryBuilder.build(from: ParsedLog(entries: entries)))[0]
+    }
+
+    func testConstantWakingIsFlagged() {
+        XCTAssertTrue(night(wakes: 200, every: 5).wokeConstantly)
+        XCTAssertTrue(night(wakes: 20, every: 31).wokeConstantly)
+        XCTAssertFalse(night(wakes: 19, every: 5).wokeConstantly)
+        XCTAssertFalse(night(wakes: 100, every: 60).wokeConstantly)
+        XCTAssertFalse(example.contains(where: \.wokeConstantly))
+    }
+
+    func testConstantWakingOffersPowerNapOnlyWhenItIsOff() throws {
+        func advice(_ value: String?) throws -> Suggestion {
+            let profile = value.map { PowerProfile(source: "Battery Power", settings: [PowerSetting(key: "powernap", value: $0)]) }
+            return try XCTUnwrap(Advice.suggestions(for: night(wakes: 200, every: 5), profile: profile).first)
+        }
+        XCTAssertEqual(try advice("0").title, "Constant waking")
+        XCTAssertEqual(try advice("0").fix, SettingChange(SettingID(.battery, "powernap"), from: "0", to: "1"))
+        XCTAssertNil(try advice("1").fix)
+        XCTAssertNil(try advice(nil).fix)
+        XCTAssertFalse(try advice(nil).detail.contains("is off now"))
+    }
+
+    func testTurningPowerNapOffWarns() {
+        XCTAssertTrue(SettingChange(SettingID(.battery, "powernap"), from: "1", to: "0").warning?.contains("every few seconds") == true)
+        XCTAssertNil(SettingChange(SettingID(.battery, "powernap"), from: "0", to: "1").warning)
+    }
+
     // MARK: Saved history
 
     func testMergeReplacesLinesThatGainedADuration() {

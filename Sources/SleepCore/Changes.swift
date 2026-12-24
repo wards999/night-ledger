@@ -48,13 +48,15 @@ public struct SettingChange: Equatable, Codable, Sendable {
         self.to = to
     }
 
+    public var turnsPowerNapOff: Bool { id.key == "powernap" && to == "0" }
+
     /// Something the user should know before agreeing to this change.
     public var warning: String? {
         switch (id.key, to) {
         case ("tcpkeepalive", "0"):
             "Find My may not be able to locate this Mac while it sleeps, and messages may arrive only after it wakes."
-        case ("powernap", _):
-            "Apple only documents Power Nap for Intel Macs, so this may make no difference on Apple Silicon."
+        case ("powernap", "0"):
+            "Some Apple Silicon Macs then wake every few seconds. Turning Wi-Fi off during sleep as well can help. If it happens, turn Power Nap back on."
         case ("sleep", "0"):
             "This Mac will no longer sleep by itself \(id.scope.title)."
         case ("lidwake", "0"):

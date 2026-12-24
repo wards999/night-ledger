@@ -107,7 +107,7 @@ public enum SettingInfo {
         "sleep": .init(icon: "moon.fill", name: "Sleep after", help: "How long the Mac sits idle before it sleeps. Never means it won't sleep by itself."),
         "disksleep": .init(icon: "internaldrive.fill", name: "Rest hard disks after", help: "Only matters for spinning hard disks."),
         "womp": .init(icon: "network", name: "Wake for network access", help: "Lets other devices wake this Mac over the network."),
-        "powernap": .init(icon: "powersleep", name: "Power Nap", help: "Background updates during sleep. Apple only offers this switch on Intel Macs."),
+        "powernap": .init(icon: "powersleep", name: "Power Nap (wake for maintenance)", help: "Lets the Mac wake now and then to do background work in one go. Best left on for most Apple Silicon Macs."),
         "tcpkeepalive": .init(icon: "link", name: "Keep connections alive in sleep", help: "Used by Find My and notifications."),
         "acwake": .init(icon: "powerplug.fill", name: "Wake when the charger changes", help: "Wakes the Mac when power is connected or removed."),
         "lidwake": .init(icon: "laptopcomputer", name: "Wake when the lid opens", help: "Wakes a laptop when you open it."),

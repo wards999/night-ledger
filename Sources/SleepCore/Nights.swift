@@ -75,6 +75,12 @@ public struct Night: Identifiable, Equatable, Sendable {
         return .drained(from: first, to: min(first, last))
     }
 
+    /// Woke again and again, seconds apart: 20 background wakes or more inside ten minutes.
+    public var wokeConstantly: Bool {
+        let times = backgroundWakes.map(\.date)
+        return zip(times, times.dropFirst(19)).contains { $1.timeIntervalSince($0) <= 600 }
+    }
+
     public var percentLost: Int? {
         if case .drained(let from, let to) = battery { from - to } else { nil }
     }

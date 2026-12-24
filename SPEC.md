@@ -68,7 +68,7 @@ The main evidence is Apple's own source: PowerManagement-1846.0.25.0.1 (`pmset` 
 |---|---|---|
 | Display off, disk sleep, system sleep | `displaysleep`, `disksleep`, `sleep` | [Source] Documented. |
 | Wake for network access | `womp` | [Source] Documented. |
-| Power Nap | `powernap` | Apple's guide offers the switch on Intel Macs only. [Report] Apple Silicon still lists the key as 1. Effect there: [Mac test]. |
+| Power Nap | `powernap` | Apple's guide offers the switch on Intel Macs only. [Report] Apple Silicon still lists the key as 1. [Report] Sleep Aid calls it "Wake for Maintenance"; turning it off cuts wakes on some Apple Silicon Macs and makes others wake every few seconds, so the app warns and offers Wi-Fi off with it. Effect on 26: [Mac test]. |
 | Keep connections alive | `tcpkeepalive` | [Source] In the code, not in the man page. [Report] 0 is reflected in the log on 27. Turning it off affects Find My. |
 | Wake on power source change | `acwake` | [Source] Documented; may be absent on your Mac. |
 | Stay awake for remote users | `ttyskeepawake` | [Source] Documented. |

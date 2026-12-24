@@ -169,6 +169,8 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   login after-update
 fi
 
+shoot power-nap-review --args -section settings -testReview YES -testNap 1
+shoot power-nap-off --args -section settings -testNap 0
 shoot night-card --args -example YES -card night
 shoot instant-card --args -example YES -card instant
 for section in nights repeat history awake settings scheduled; do

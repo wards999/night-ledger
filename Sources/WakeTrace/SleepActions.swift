@@ -30,7 +30,11 @@ final class SleepActions {
     }
     @ObservationIgnored private var driveTask: Task<Void, Never>?
 
+    #if SCREENSHOTS
+    let hasWifi = Wifi.isOn() != nil || UserDefaults.standard.string(forKey: "testNap") != nil
+    #else
     let hasWifi = Wifi.isOn() != nil
+    #endif
     let hasBluetooth = Bluetooth.isAvailable
 
     @ObservationIgnored private let wifi = SleepActions.remembered("wifiOwed", isOn: Wifi.isOn, set: Wifi.set)

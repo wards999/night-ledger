@@ -131,6 +131,10 @@ final class AppModel {
         settings.sleepDisabled || settings.profiles.first { $0.source == powerSource }?.value("sleep") == "0"
     }
 
+    var shouldPairWifiWithPowerNap: Bool {
+        settings.profiles.contains { $0.value("powernap") == "0" } && sleepActions.hasWifi && !sleepActions.wifiOff
+    }
+
     var pendingChanges: [SettingChange] {
         pending.compactMap { id, value in
             guard let now = settings.value(id), now != value else { return nil }
@@ -281,6 +285,7 @@ final class AppModel {
                 self.schedule = schedule
                 settingsError = nil
                 #if SCREENSHOTS
+                addTestPowerNap()
                 openTestReview()
                 #endif
             case .failure(let error):
@@ -292,12 +297,20 @@ final class AppModel {
     #if SCREENSHOTS
     /// Build machines only: opens the review sheet with two real changes.
     private var didOpenTestReview = false
+    /// Virtual machines have no Power Nap or Wi-Fi, so pretend: `-testNap 0` or `-testNap 1`.
+    private func addTestPowerNap() {
+        guard let value = UserDefaults.standard.string(forKey: "testNap") else { return }
+        for index in settings.profiles.indices {
+            settings.profiles[index].settings.append(PowerSetting(key: "powernap", value: value))
+        }
+    }
     private func openTestReview() {
         guard UserDefaults.standard.bool(forKey: "testReview"), !didOpenTestReview,
               let scope = settings.profiles.first.flatMap({ SettingScope(rawValue: $0.source) }) else { return }
         didOpenTestReview = true
         want(SettingID(scope, "sleep"), "45")
         want(SettingID(scope, "displaysleep"), "15")
+        if UserDefaults.standard.bool(forKey: "testNap") { pending = [SettingID(scope, "powernap"): "0"] }
         isReviewing = true
     }
     #endif

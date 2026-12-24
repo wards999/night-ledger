@@ -25,6 +25,14 @@ public enum Advice {
             }
         }
 
+        if night.wokeConstantly {
+            let isOff = profile?.value("powernap") == "0"
+            add("Constant waking",
+                "The Mac woke again and again, often only seconds apart. "
+                + (isOff ? "Power Nap (wake for maintenance) is off now for this power source, which can cause this on Apple Silicon. Turn it back on, or turn Wi-Fi off during sleep in Settings."
+                   : "Check that Power Nap (wake for maintenance) is on, then try a night with Wi-Fi or Bluetooth off during sleep."),
+                fix: isOff ? profile.flatMap { SettingScope(rawValue: $0.source) }.map { SettingChange(SettingID($0, "powernap"), from: "0", to: "1") } : nil)
+        }
         for tally in night.causes {
             switch tally.cause.category {
             case .network:
@@ -50,7 +58,7 @@ public enum Advice {
                 add("Background updates",
                     (tally.bookedBy.isEmpty ? "macOS chose to do background work."
                         : "Booked by \(tally.bookedBy.sorted().joined(separator: ", ")).")
-                    + " Apple only documents an off switch, Power Nap, for Intel Macs, so turning it off may make no difference here.",
+                    + " Turning off Power Nap (wake for maintenance) can cut these, but some Apple Silicon Macs then wake every few seconds. If yours wakes about hourly, try Smart Power Nap in Settings first.",
                     fix: turnOff("powernap"))
             case .power:
                 add("Charger and USB devices",
