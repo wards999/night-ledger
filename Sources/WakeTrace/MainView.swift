@@ -172,12 +172,27 @@ struct ScheduleView: View {
         }
     }
 
+    /// "Today at 19:44", in the Mac's own date order.
+    private static let dates: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        return formatter
+    }()
+
     private func group(_ title: String, _ events: [ScheduledEvent], cancelAll: Cancellation) -> some View {
         SwiftUI.Section(title) {
             if events.isEmpty { Text("Nothing scheduled.").foregroundStyle(.secondary) }
             ForEach(events) { event in
                 HStack {
-                    Text(event.text).textSelection(.enabled)
+                    let about = event.description()
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(about.title).font(.headline)
+                        Text(((about.date.map { [Self.dates.string(from: $0)] } ?? []) + about.notes).joined(separator: " · "))
+                        Text(event.text).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                    .padding(.vertical, 4)
                     Spacer()
                     if let command = event.cancelCommand {
                         Button("Cancel…") {

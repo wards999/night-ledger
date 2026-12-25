@@ -127,6 +127,9 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
   shoot undo-offered --args -section settings
 
   sudo pmset schedule wake "03/01/30 03:00:00" "Example alarm"
+  tomorrow="$(date -v+1d +%m/%d/%y)"
+  sudo pmset schedule wake "$tomorrow 11:54:32" "com.apple.alarm.user-invisible-com.apple.acmd.alarm"
+  sudo pmset schedule wake "$tomorrow 19:44:05" "com.apple.alarm.user-invisible-com.apple.calaccessd.travelEngine.periodicRefreshTimer"
   sudo pmset repeat wakeorpoweron MTWRF 07:00:00
 fi
 # A whole update, from a release list on this machine. update/ is made before the app is built.

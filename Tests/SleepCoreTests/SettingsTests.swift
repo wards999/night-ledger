@@ -65,6 +65,31 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(SettingsParser.parseSchedule("No scheduled events.").isEmpty)
     }
 
+    func testScheduleInPlainEnglish() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func about(_ text: String, repeats: Bool = false) -> ScheduledEvent.Description {
+            ScheduledEvent(id: 0, text: text, repeats: repeats).description(calendar: calendar)
+        }
+        let travel = about("wake at 12/25/2026 19:44:05 by 'com.apple.alarm.user-invisible-com.apple.calaccessd.travelEngine.periodicRefreshTimer'")
+        XCTAssertEqual(travel.title, "Calendar: travel time refresh")
+        XCTAssertEqual(travel.date, ISO8601DateFormatter().date(from: "2026-12-25T19:44:05Z"))
+        XCTAssertEqual(travel.notes, ["Booked by macOS", "Normal, no need to cancel"])
+        XCTAssertEqual(about("wake at 12/25/26 11:54:32 by 'com.apple.alarm.user-invisible-com.apple.acmd.alarm'").title, "macOS background task")
+        // An alarm someone set must not be called safe to ignore.
+        let alarm = about("wake at 02/01/2026 03:00:00 by 'com.apple.alarm.user-visible-example' User visible: true")
+        XCTAssertEqual(alarm.title, "macOS alarm")
+        XCTAssertFalse(alarm.notes.contains("Normal, no need to cancel"))
+        let shutdown = about("shutdown at 02/01/2026 03:00:00 by 'My App' leeway secs: 5")
+        XCTAssertEqual(shutdown.title, "My App")
+        XCTAssertEqual(shutdown.notes.first, "Shuts the Mac down")
+        XCTAssertFalse(about("restart at 02/01/2026 03:00:00 by 'com.apple.x'").notes.contains("Normal, no need to cancel"))
+        XCTAssertEqual(about("wake at 02/01/2026 03:00:00").title, "Wakes the Mac")
+        XCTAssertEqual(about("wakepoweron at 7:00AM weekdays only", repeats: true).notes.first, "7:00AM weekdays only")
+        XCTAssertEqual(about("something new").title, "Scheduled event")
+        XCTAssertNil(about("something new").date)
+    }
+
     func testCancelCommandOnlyTakesPlainEvents() {
         func command(_ text: String, repeats: Bool = false) -> String? {
             ScheduledEvent(id: 0, text: text, repeats: repeats).cancelCommand
