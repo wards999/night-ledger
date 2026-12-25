@@ -39,11 +39,32 @@ final class BatteryTests: XCTestCase {
         XCTAssertEqual(found[0].end, history.events[4].date)
     }
 
-    func testARestartLeavesAGap() {
+    func testARestartIsShownButNotCounted() {
         let (history, nights) = read([
             wake("1 08:00", 80), "2026-02-01 09:00:00 +0000 Start               \tpowerd process is started", sleep("1 10:00", 70),
         ])
-        XCTAssertTrue(BatteryStretch.find(in: history, nights: nights).isEmpty)
+        let found = BatteryStretch.find(in: history, nights: nights)
+        XCTAssertEqual(found.map(\.kind), [.unknown])
+        XCTAssertNil(BatteryUse(stretches: found, nights: nights, since: .distantPast).awakePerHour)
+    }
+
+    func testAMissingWakeLeavesNoGapInTheLine() {
+        // Asleep, a background wake, then a new sleep with the lid closed after a restart: no full wake was recorded.
+        let (history, nights) = read([
+            sleep("1 00:00", 80), wake("1 02:00", 80, dark: true), "2026-02-01 03:00:00 +0000 Start               \tpowerd process is started",
+            sleep("1 05:00", 60), wake("1 09:00", 60),
+        ])
+        let found = BatteryStretch.find(in: history, nights: nights)
+        XCTAssertEqual(found.map(\.kind), [.asleep, .unknown, .asleep])
+        XCTAssertTrue(zip(found, found.dropFirst()).allSatisfy { $0.end == $1.start && $0.to == $1.from })
+    }
+
+    func testChartFitsSmallLosses() {
+        XCTAssertEqual(BatteryUse.chartTop([0.1, 0.15]), 0.2)
+        XCTAssertEqual(BatteryUse.chartTop([0.4]), 0.5)
+        XCTAssertEqual(BatteryUse.chartTop([1.8, 2.8]), 3)
+        XCTAssertEqual(BatteryUse.chartTop([6.2]), 7)
+        XCTAssertEqual(BatteryUse.chartTop([]), 0.2)
     }
 
     func testMainsIsNeverCountedAsUse() {

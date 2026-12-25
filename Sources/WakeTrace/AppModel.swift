@@ -99,7 +99,11 @@ final class AppModel {
             section = Section.allCases.first { $0.rawValue.lowercased().hasPrefix(name.lowercased()) } ?? .nights
         }
         refreshStatus()
+        #if SCREENSHOTS
+        if let log = options.string(forKey: "log") { open(URL(filePath: log)) } else if options.bool(forKey: "example") { loadExample() } else { loadThisMac() }
+        #else
         if options.bool(forKey: "example") { loadExample() } else { loadThisMac() }
+        #endif
 
         showsAdvanced = options.bool(forKey: "advanced")
         if options.bool(forKey: "checkUpdates") { Task { UpdateChecker.check() } } // Once the app has started.

@@ -196,6 +196,26 @@ shoot power-nap-off --args -section settings -testNap 0
 shoot night-card --args -example YES -card night
 shoot awake-card --args -example YES -card awake
 shoot instant-card --args -example YES -card instant
+# A week like a healthy Mac's: long sleeps that lose almost nothing, short uses between, and a restart.
+python3 - > build/quiet.log <<'LOG'
+from datetime import datetime, timedelta
+now, level = datetime(2026, 3, 1, 20), 100.0
+def line(domain, text): print(f"{now:%Y-%m-%d %H:%M:%S} +0000 {domain:<20}\t{text} Using BATT (Charge:{round(level)}%)")
+for day in range(7):
+    line("Sleep", "Entering Sleep state due to 'Clamshell Sleep'")
+    for wake in range(14):
+        now += timedelta(minutes=88); level -= 0.13 + 0.04 * (day % 3)
+        line("DarkWake", "DarkWake from Deep Idle [CDN] : due to AOP.OutboxNotEmpty AOP.MBIEndpoint.40 spu_queue_overflow_ep40/")
+        now += timedelta(seconds=6)
+        line("Sleep", "Entering Sleep state due to 'Maintenance Sleep'")
+    if day == 4: # Restarted without a recorded wake.
+        now += timedelta(hours=1); print(f"{now:%Y-%m-%d %H:%M:%S} +0000 Start               \tpowerd process is started")
+    else:
+        line("Wake", "Wake from Deep Idle [CDNVA] : due to lidopen")
+    now += timedelta(hours=2 + day % 2); level -= 6 + 4 * (day % 2)
+LOG
+shoot battery-quiet --args -log "$PWD/build/quiet.log" -section battery
+shoot battery-quiet-dark --args -log "$PWD/build/quiet.log" -section battery -dark YES -pointAt 0.5
 shoot battery-month --args -example YES -section battery -batteryDays 30
 shoot battery-dark --args -example YES -section battery -dark YES -pointAt 0.97
 shoot nights-dark --args -example YES -section sleep -dark YES -pointAt 0.22

@@ -72,7 +72,9 @@ private struct Tiles: View {
     }
 
     private var lasts: String {
-        use.hoursAsleepFromFull.map {
+        // Past two weeks the loss is too small to measure well.
+        if let hours = use.hoursAsleepFromFull, hours >= 14 * 24 { return "Over 2 weeks" }
+        return use.hoursAsleepFromFull.map {
             Duration.seconds($0 * 3600).formatted(.units(allowed: [.days, .hours], width: .wide, maximumUnitCount: $0 >= 72 ? 1 : 2))
         } ?? "–"
     }
@@ -117,7 +119,7 @@ private struct LevelChart: View {
             .chartYAxis {
                 AxisMarks(position: .trailing, values: [0, 50, 100]) { value in
                     AxisGridLine()
-                    AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%").frame(width: 34, alignment: .leading) }
+                    AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%").frame(width: 38, alignment: .leading) }
                 }
             }
             .dayAxis(span)
@@ -125,20 +127,27 @@ private struct LevelChart: View {
             .frame(height: 190)
         } legend: {
             Key("Asleep") { RoundedRectangle(cornerRadius: 2).fill(.indigo.opacity(0.3)).frame(width: 14, height: 10) }
+            Key("Awake") {
+                RoundedRectangle(cornerRadius: 2).strokeBorder(.gray.opacity(0.6)).frame(width: 14, height: 10)
+            }
             Key("On battery") { Capsule().fill(.blue).frame(width: 16, height: 2.5) }
             Key("Plugged in or charged") {
                 Line().stroke(.gray, style: StrokeStyle(lineWidth: 2, dash: [3, 3])).frame(width: 16, height: 2)
+            }
+            if stretches.contains(where: { $0.kind == .unknown }) {
+                Key("Not recorded") { Capsule().fill(.blue.opacity(0.35)).frame(width: 16, height: 2) }
+                    .help("The Mac restarted, or macOS didn't record it waking. The line only joins the levels before and after.")
             }
         }
     }
 
     @ChartContentBuilder
     private func line(_ stretch: BatteryStretch) -> some ChartContent {
-        let isCharging = stretch.kind == .charging
+        let isCharging = stretch.kind == .charging, isKnown = stretch.kind != .unknown
         ForEach([(stretch.start, stretch.from), (stretch.end, stretch.to)], id: \.0) { date, level in
             LineMark(x: .value("Time", date), y: .value("Battery", level), series: .value("Stretch", stretch.id))
-                .foregroundStyle(isCharging ? Color.gray : Color.blue)
-                .lineStyle(StrokeStyle(lineWidth: isCharging ? 1.5 : 2.5, lineCap: .round, dash: isCharging ? [3, 4] : []))
+                .foregroundStyle(isCharging ? Color.gray : Color.blue.opacity(isKnown ? 1 : 0.35))
+                .lineStyle(StrokeStyle(lineWidth: isCharging || !isKnown ? 1.5 : 2.5, lineCap: .round, dash: isCharging ? [3, 4] : []))
         }
     }
 
@@ -147,6 +156,7 @@ private struct LevelChart: View {
         let part = pointed.timeIntervalSince(here.start) / max(1, here.end.timeIntervalSince(here.start))
         let time = pointed.formatted(.dateTime.weekday(.abbreviated).hour().minute())
         if here.kind == .charging { return "\(time) · plugged in or charged" }
+        if here.kind == .unknown { return "\(time) · not recorded" }
         let level = Int((Double(here.from) + Double(here.to - here.from) * part).rounded())
         return "\(time) · about \(level)% · \(here.kind == .asleep ? "asleep" : "awake")"
     }
@@ -159,7 +169,10 @@ private struct LossChart: View {
     let open: (Night) -> Void
     @State private var pointed: Date?
 
-    private var top: Double { max(3, (nights.compactMap(\.percentPerHour).max() ?? 0).rounded(.up)) }
+    private var top: Double { BatteryUse.chartTop(nights.compactMap(\.percentPerHour)) }
+    private var lines: [Double] {
+        top <= 1 ? [0, top / 2, top] : Array(Set([0, DrainRating.mediumFrom, DrainRating.highFrom, top])).sorted()
+    }
 
     var body: some View {
         ChartCard(title: "Loss while asleep, percent an hour", readout: readout, hint: "Click a bar to open that sleep") {
@@ -180,11 +193,11 @@ private struct LossChart: View {
             .chartXScale(domain: span)
             .chartYScale(domain: 0...top)
             .chartYAxis {
-                AxisMarks(position: .trailing, values: Array(Set([0, DrainRating.mediumFrom, DrainRating.highFrom, top])).sorted()) { value in
+                AxisMarks(position: .trailing, values: lines) { value in
                     AxisGridLine()
                     AxisValueLabel {
-                        Text("\((value.as(Double.self) ?? 0).formatted(.number.precision(.fractionLength(0))))%")
-                            .frame(width: 34, alignment: .leading)
+                        Text("\((value.as(Double.self) ?? 0).formatted(.number.precision(.fractionLength(0...2))))%")
+                            .frame(width: 38, alignment: .leading)
                     }
                 }
             }

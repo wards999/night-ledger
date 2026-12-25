@@ -6,6 +6,8 @@ public struct BatteryStretch: Identifiable, Equatable, Sendable {
         case asleep, awake
         /// Plugged in at either end, or the level rose. What happened in between isn't known.
         case charging
+        /// The Mac restarted, or macOS didn't record it waking. Shown, but never counted.
+        case unknown
     }
 
     public let id: Int
@@ -17,7 +19,7 @@ public struct BatteryStretch: Identifiable, Equatable, Sendable {
 
     public var hours: Double { end.timeIntervalSince(start) / 3600 }
 
-    /// Oldest first. Time across a restart, or after sleep with no recorded end, is left out.
+    /// Oldest first, with no gaps between one recorded level and the next.
     public static func find(in history: SleepHistory, nights: [Night]) -> [BatteryStretch] {
         var nightOf: [Int: Int] = [:]
         for night in nights { for event in night.events { nightOf[event.id] = night.id } }
@@ -29,13 +31,12 @@ public struct BatteryStretch: Identifiable, Equatable, Sendable {
             defer { last = event }
             guard let before = last, let from = before.charge, let to = event.charge, event.date > before.date else { continue }
             while let restart = restarts.first, restart <= before.date { restarts.removeFirst() }
-            if let restart = restarts.first, restart < event.date { continue }
-
+            let hasRestart = restarts.first.map { $0 < event.date } ?? false
             let isAsleep = nightOf[before.id] != nil && nightOf[before.id] == nightOf[event.id]
-            guard isAsleep || before.kind == .fullWake else { continue }
             // One point is allowed for rounding, as it is for a night.
             let isCharging = before.powerSource == "AC" || event.powerSource == "AC" || to > from + 1
-            let kind: Kind = isCharging ? .charging : isAsleep ? .asleep : .awake
+            let kind: Kind = isCharging ? .charging : hasRestart ? .unknown : isAsleep ? .asleep
+                : before.kind == .fullWake ? .awake : .unknown
 
             // Many wakes at the same level would otherwise make hundreds of pieces of one flat line.
             if let previous = found.last, previous.kind == kind, previous.end == before.date,
@@ -68,6 +69,12 @@ public struct BatteryUse: Equatable, Sendable {
         let awake = stretches.filter { $0.kind == .awake && $0.start >= since }
         let hoursAwake = awake.map(\.hours).reduce(0, +)
         awakePerHour = hoursAwake >= 1 ? Double(awake.map { max(0, $0.from - $0.to) }.reduce(0, +)) / hoursAwake : nil
+    }
+
+    /// The top of a chart of these rates: a round number just above the highest, so small losses can still be seen.
+    public static func chartTop(_ rates: [Double]) -> Double {
+        let highest = rates.max() ?? 0
+        return [0.2, 0.5, 1, 2, 3].first { $0 >= highest * 1.05 } ?? (highest * 1.05).rounded(.up)
     }
 
     /// How long a full battery would last asleep at this rate. Nil when nothing measurable was lost.
