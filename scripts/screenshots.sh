@@ -197,8 +197,8 @@ shoot night-card --args -example YES -card night
 shoot awake-card --args -example YES -card awake
 shoot instant-card --args -example YES -card instant
 shoot battery-month --args -example YES -section battery -batteryDays 30
-shoot battery-dark --args -example YES -section battery -AppleInterfaceStyle Dark
-shoot nights-dark --args -example YES -section sleep -AppleInterfaceStyle Dark
+shoot battery-dark --args -example YES -section battery -dark YES -pointAt 0.97
+shoot nights-dark --args -example YES -section sleep -dark YES -pointAt 0.22
 shoot history-weeks --args -example YES -section history -historyView Weeks
 shoot history-one-week --args -example YES -section history -showPeriod YES
 shoot history-months --args -example YES -section history -historyView Months

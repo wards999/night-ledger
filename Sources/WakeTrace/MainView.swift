@@ -33,6 +33,9 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 860, minHeight: 480)
+        #if SCREENSHOTS
+        .onAppear { if UserDefaults.standard.bool(forKey: "dark") { NSApp.appearance = NSAppearance(named: .darkAqua) } }
+        #endif
         .toolbar {
             Menu("Open", systemImage: "folder") {
                 Button("This Mac") { model.loadThisMac() }

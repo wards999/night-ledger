@@ -10,7 +10,9 @@ struct BatteryView: View {
     var body: some View {
         let stretches = BatteryStretch.find(in: model.history, nights: model.nights)
         let end = stretches.last?.end ?? Date()
-        let span = end.addingTimeInterval(-Double(days) * 86_400)...end
+        let since = end.addingTimeInterval(-Double(days) * 86_400)
+        // With little history yet, it fills the chart instead of sitting at one edge.
+        let span = max(since, min(stretches.first?.start ?? since, end.addingTimeInterval(-86_400)))...end
         let shown = stretches.filter { $0.end > span.lowerBound }
         let nights = model.nights.filter { ($0.events.last?.date ?? $0.start) > span.lowerBound }
         VStack(spacing: 0) {
@@ -31,9 +33,9 @@ struct BatteryView: View {
                          emptyText: "No battery levels were recorded. This is normal for a Mac without a battery.") {
                 ScrollView {
                     VStack(spacing: 12) {
-                        Tiles(use: BatteryUse(stretches: stretches, nights: model.nights, since: span.lowerBound))
-                        LevelChart(stretches: shown, nights: nights, span: span, days: days)
-                        LossChart(nights: nights.filter { $0.percentPerHour != nil }, span: span, days: days) {
+                        Tiles(use: BatteryUse(stretches: stretches, nights: model.nights, since: since))
+                        LevelChart(stretches: shown, nights: nights, span: span)
+                        LossChart(nights: nights.filter { $0.percentPerHour != nil }, span: span) {
                             model.show(SleepCard.night($0).id)
                         }
                     }
@@ -59,7 +61,7 @@ private struct Tiles: View {
                     Badge("\(rating.rawValue) drain", rating.color).help(DrainRating.explanation)
                 }
             }
-            tile("Awake", "sun.max.fill", rate(use.awakePerHour), "Average while in use on battery") { EmptyView() }
+            tile("Awake", "sun.max.fill", rate(use.awakePerHour), use.awakePerHour == nil ? "Under an hour of use on battery recorded" : "Average while in use on battery") { EmptyView() }
             tile("From a full charge", "battery.100percent", lasts, "Asleep at this rate, as an estimate") { EmptyView() }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -97,7 +99,6 @@ private struct LevelChart: View {
     let stretches: [BatteryStretch]
     let nights: [Night]
     let span: ClosedRange<Date>
-    let days: Int
     @State private var pointed: Date?
 
     var body: some View {
@@ -119,14 +120,14 @@ private struct LevelChart: View {
                     AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%").frame(width: 34, alignment: .leading) }
                 }
             }
-            .dayAxis(days)
+            .dayAxis(span)
             .pointing(at: $pointed)
             .frame(height: 190)
         } legend: {
             Key("Asleep") { RoundedRectangle(cornerRadius: 2).fill(.indigo.opacity(0.3)).frame(width: 14, height: 10) }
             Key("On battery") { Capsule().fill(.blue).frame(width: 16, height: 2.5) }
             Key("Plugged in or charged") {
-                Line().stroke(.secondary, style: StrokeStyle(lineWidth: 2, dash: [3, 3])).frame(width: 16, height: 2)
+                Line().stroke(.gray, style: StrokeStyle(lineWidth: 2, dash: [3, 3])).frame(width: 16, height: 2)
             }
         }
     }
@@ -136,7 +137,7 @@ private struct LevelChart: View {
         let isCharging = stretch.kind == .charging
         ForEach([(stretch.start, stretch.from), (stretch.end, stretch.to)], id: \.0) { date, level in
             LineMark(x: .value("Time", date), y: .value("Battery", level), series: .value("Stretch", stretch.id))
-                .foregroundStyle(isCharging ? AnyShapeStyle(.secondary) : AnyShapeStyle(.blue))
+                .foregroundStyle(isCharging ? Color.gray : Color.blue)
                 .lineStyle(StrokeStyle(lineWidth: isCharging ? 1.5 : 2.5, lineCap: .round, dash: isCharging ? [3, 4] : []))
         }
     }
@@ -155,7 +156,6 @@ private struct LevelChart: View {
 private struct LossChart: View {
     let nights: [Night]
     let span: ClosedRange<Date>
-    let days: Int
     let open: (Night) -> Void
     @State private var pointed: Date?
 
@@ -188,7 +188,7 @@ private struct LossChart: View {
                     }
                 }
             }
-            .dayAxis(days)
+            .dayAxis(span)
             .pointing(at: $pointed) { if let here { open(here) } }
             .frame(height: 150)
         } legend: {
@@ -200,7 +200,7 @@ private struct LossChart: View {
 
     /// A short nap in a month would be a hair's width, so bars have a least width.
     private func barEdges(of night: Night) -> (Date, Date) {
-        let least = Double(days) * 86_400 / 150
+        let least = span.upperBound.timeIntervalSince(span.lowerBound) / 150
         let end = night.end ?? night.start
         let extra = max(0, least - end.timeIntervalSince(night.start)) / 2
         return (night.start.addingTimeInterval(-extra), end.addingTimeInterval(extra))
@@ -252,7 +252,7 @@ struct NightBatteryChart: View {
                 ForEach(night.backgroundWakes) { wake in
                     RuleMark(x: .value("Wake", wake.date),
                              yStart: .value("Bottom", Double(scale.lowerBound)), yEnd: .value("Top", Double(scale.lowerBound) + tick))
-                        .foregroundStyle((wake.duration ?? 0) >= Night.longWake ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                        .foregroundStyle((wake.duration ?? 0) >= Night.longWake ? Color.orange : Color.gray)
                         .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
                         .accessibilityLabel(wake.cause.title)
                 }
@@ -270,7 +270,7 @@ struct NightBatteryChart: View {
                         }
                 }
             }
-            .chartXScale(domain: night.start...(night.events.last?.date ?? night.start), range: .plotDimension(padding: 8))
+            .chartXScale(domain: night.start...(night.events.last?.date ?? night.start), range: .plotDimension(padding: 20))
             .chartYScale(domain: Double(scale.lowerBound)...Double(scale.upperBound), range: .plotDimension(startPadding: 0, endPadding: 16))
             .chartYAxis {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
@@ -285,7 +285,7 @@ struct NightBatteryChart: View {
             .frame(height: 160)
         } legend: {
             if !night.backgroundWakes.isEmpty {
-                Key("Background wake") { Capsule().fill(.secondary).frame(width: 2.5, height: 10) }
+                Key("Background wake") { Capsule().fill(.gray).frame(width: 2.5, height: 10) }
             }
             if !night.longWakes.isEmpty {
                 Key("15 minutes or longer") { Capsule().fill(.orange).frame(width: 2.5, height: 10) }
@@ -357,11 +357,20 @@ private struct Line: Shape {
 }
 
 private extension View {
-    func dayAxis(_ days: Int) -> some View {
-        chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: days > 7 ? 5 : 1)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: days > 7 ? .dateTime.day().month(.abbreviated) : .dateTime.weekday(.abbreviated).day())
+    /// A line at each midnight, with a label where there is room for one.
+    func dayAxis(_ span: ClosedRange<Date>) -> some View {
+        let length = span.upperBound.timeIntervalSince(span.lowerBound)
+        let step = length > 20 * 86_400 ? 5 : length > 9 * 86_400 ? 2 : 1
+        let first = Calendar.current.startOfDay(for: span.lowerBound)
+        let midnights = stride(from: 1, through: 31, by: step)
+            .compactMap { Calendar.current.date(byAdding: .day, value: $0, to: first) }
+            .filter { span.contains($0) }
+        return chartXAxis {
+            AxisMarks(values: midnights) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                if let date = value.as(Date.self), span.upperBound.timeIntervalSince(date) > length * 0.09 {
+                    AxisValueLabel(format: step > 1 ? .dateTime.day().month(.abbreviated) : .dateTime.weekday(.abbreviated).day())
+                }
             }
         }
         .chartPlotStyle { $0.clipped() }
@@ -386,6 +395,12 @@ private extension View {
                             }
                             .onTapGesture(perform: click)
                     }
+                    #if SCREENSHOTS
+                    .onAppear {
+                        let part = UserDefaults.standard.double(forKey: "pointAt")
+                        if part > 0 { date.wrappedValue = chart.value(atX: frame.width * part) }
+                    }
+                    #endif
                     .frame(width: frame.width, height: frame.height)
                     .offset(x: frame.minX, y: frame.minY)
                 }
