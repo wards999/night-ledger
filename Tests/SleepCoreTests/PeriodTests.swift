@@ -31,8 +31,8 @@ final class PeriodTests: XCTestCase {
             + night("2026-02-01", "2026-02-02", "2026-02-02")
         let weeks = list(log, by: .weekOfYear)
         XCTAssertEqual(weeks.map(\.span.start), ["2026-02-02T00:00:00Z", "2026-01-26T00:00:00Z"].map { ISO8601DateFormatter().date(from: $0) })
-        // The third sleep began on the Sunday, but its wakes were on the Monday.
-        XCTAssertEqual(weeks.map(\.secondsAsleep), [0, 3 * (8 * 3600 - 60)])
+        // The third sleep had an hour on the Sunday, then seven hours and both its wakes on the Monday.
+        XCTAssertEqual(weeks.map(\.secondsAsleep), [7 * 3600 - 60, 2 * (8 * 3600 - 60) + 3600])
         XCTAssertEqual(weeks.map(\.backgroundWakes), [1, 2])
         XCTAssertEqual(weeks.map(\.fullWakes), [1, 2])
         XCTAssertNil(weeks[0].percentPerHour)

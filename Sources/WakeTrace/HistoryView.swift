@@ -72,6 +72,13 @@ struct HistoryView: View {
         .onChange(of: model.source) { (selection, period) = (nil, nil) }
         // The summary can't be searched, so show what was found.
         .onChange(of: search) { if !search.isEmpty { layout = .events } }
+        #if SCREENSHOTS
+        .onChange(of: model.nights.count, initial: true) {
+            guard UserDefaults.standard.bool(forKey: "showPeriod"), let length = layout.length,
+                  let row = PeriodSummary.list(events: model.history.events, nights: model.nights, by: length).last else { return }
+            showEvents(in: row)
+        }
+        #endif
         .onChange(of: layout) { if layout != .events { (selection, period) = (nil, nil) } }
     }
 
@@ -112,7 +119,7 @@ struct HistoryView: View {
     }
 
     private static func mainCause(_ row: PeriodSummary) -> String {
-        row.causes.first.map { "\($0.cause.title) (\($0.wakes))" } ?? "–"
+        row.causes.first.map { "\($0.wakes)× \($0.cause.title)" } ?? "–"
     }
 
     private var content: some View {
