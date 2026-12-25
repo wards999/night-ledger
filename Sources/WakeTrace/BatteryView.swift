@@ -34,7 +34,7 @@ struct BatteryView: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         Tiles(use: BatteryUse(stretches: stretches, nights: model.nights, since: since))
-                        LevelChart(stretches: shown, nights: nights, span: span)
+                        LevelChart(stretches: shown, span: span)
                         LossChart(nights: nights.filter { $0.percentPerHour != nil }, span: span) {
                             model.show(SleepCard.night($0).id)
                         }
@@ -99,19 +99,12 @@ private struct Tiles: View {
 
 private struct LevelChart: View {
     let stretches: [BatteryStretch]
-    let nights: [Night]
     let span: ClosedRange<Date>
     @State private var pointed: Date?
 
     var body: some View {
         ChartCard(title: "Battery level", readout: readout, hint: "Point at the chart to see each moment") {
             Chart {
-                ForEach(nights) { night in
-                    RectangleMark(xStart: .value("Asleep", night.start), xEnd: .value("Awake", night.events.last?.date ?? night.start),
-                                  yStart: .value("Bottom", 0), yEnd: .value("Top", 100))
-                        .foregroundStyle(.indigo.opacity(0.16))
-                        .accessibilityHidden(true)
-                }
                 ForEach(stretches) { line($0) }
             }
             .chartXScale(domain: span)
@@ -126,10 +119,6 @@ private struct LevelChart: View {
             .pointing(at: $pointed)
             .frame(height: 190)
         } legend: {
-            Key("Asleep") { RoundedRectangle(cornerRadius: 2).fill(.indigo.opacity(0.3)).frame(width: 14, height: 10) }
-            Key("Awake") {
-                RoundedRectangle(cornerRadius: 2).strokeBorder(.gray.opacity(0.6)).frame(width: 14, height: 10)
-            }
             Key("On battery") { Capsule().fill(.blue).frame(width: 16, height: 2.5) }
             Key("Plugged in or charged") {
                 Line().stroke(.gray, style: StrokeStyle(lineWidth: 2, dash: [3, 3])).frame(width: 16, height: 2)
@@ -370,20 +359,17 @@ private struct Line: Shape {
 }
 
 private extension View {
-    /// A line at each midnight, with a label where there is room for one.
+    /// Each day's name under the middle of that day. No vertical lines: with short uses in a long sleep, they were clutter.
     func dayAxis(_ span: ClosedRange<Date>) -> some View {
         let length = span.upperBound.timeIntervalSince(span.lowerBound)
         let step = length > 20 * 86_400 ? 5 : length > 9 * 86_400 ? 2 : 1
         let first = Calendar.current.startOfDay(for: span.lowerBound)
-        let midnights = stride(from: 1, through: 31, by: step)
-            .compactMap { Calendar.current.date(byAdding: .day, value: $0, to: first) }
-            .filter { span.contains($0) }
+        let middays = stride(from: 0, through: 31, by: step)
+            .compactMap { Calendar.current.date(byAdding: .day, value: $0, to: first)?.addingTimeInterval(12 * 3600) }
+            .filter { min($0.timeIntervalSince(span.lowerBound), span.upperBound.timeIntervalSince($0)) > length * 0.04 }
         return chartXAxis {
-            AxisMarks(values: midnights) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                if let date = value.as(Date.self), span.upperBound.timeIntervalSince(date) > length * 0.09 {
-                    AxisValueLabel(format: step > 1 ? .dateTime.day().month(.abbreviated) : .dateTime.weekday(.abbreviated).day())
-                }
+            AxisMarks(values: middays) { _ in
+                AxisValueLabel(format: step > 1 ? .dateTime.day().month(.abbreviated) : .dateTime.weekday(.abbreviated).day(), anchor: .top)
             }
         }
         .chartPlotStyle { $0.clipped() }
