@@ -74,8 +74,8 @@ struct HistoryView: View {
         .onChange(of: search) { if !search.isEmpty { layout = .events } }
         #if SCREENSHOTS
         .onChange(of: model.nights.count, initial: true) {
-            guard UserDefaults.standard.bool(forKey: "showPeriod"), let length = layout.length,
-                  let row = PeriodSummary.list(events: model.history.events, nights: model.nights, by: length).last else { return }
+            guard UserDefaults.standard.bool(forKey: "showPeriod"),
+                  let row = PeriodSummary.list(events: model.history.events, nights: model.nights, by: .weekOfYear).last else { return }
             showEvents(in: row)
         }
         #endif
