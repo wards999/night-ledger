@@ -59,7 +59,7 @@ public struct PeriodSummary: Identifiable, Equatable, Sendable {
         }
         for (period, events) in wakes { found[period]?.causes = CauseTally.tally(events) }
         // A wake can run past midnight into the next period.
-        for period in found.keys { found[period]?.secondsAsleep = max(0, found[period]?.secondsAsleep ?? 0) }
+        for (period, row) in found where row.secondsAsleep < 0 { found[period]?.secondsAsleep = 0 }
         return found.values.sorted { $0.span.start > $1.span.start }
     }
 }
