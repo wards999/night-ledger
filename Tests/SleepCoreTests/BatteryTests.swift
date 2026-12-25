@@ -29,6 +29,27 @@ final class BatteryTests: XCTestCase {
         XCTAssertNil(BatteryUse(stretches: found, nights: nights, since: .distantFuture).asleepPerHour)
     }
 
+    func testDaysShareASleepAcrossMidnight() throws {
+        let (history, nights) = read([
+            wake("1 18:00", 90), sleep("1 20:00", 80), // Awake: 10% in 2 hours.
+            wake("1 22:00", 79, dark: true), sleep("1 22:01", 79), // A background wake on the first day.
+            wake("2 02:01", 75), // Asleep: 4% over 4 hours, half of it after midnight.
+            sleep("2 03:00", 95), // Charged since.
+        ])
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let days = BatteryDay.list(BatteryStretch.find(in: history, nights: nights), nights: nights, calendar: calendar)
+        XCTAssertEqual(days.count, 2)
+        XCTAssertEqual(days[0].end, days[1].id)
+        XCTAssertEqual(days[0].awake, .init(percent: 10, seconds: 7200))
+        XCTAssertEqual(days[0].asleep.percent, 3, accuracy: 0.02)
+        XCTAssertEqual(days[1].asleep.percent, 2, accuracy: 0.02)
+        XCTAssertEqual(days.map(\.backgroundWakes), [1, 0])
+        XCTAssertEqual(days[1].charged, 20, accuracy: 0.001)
+        XCTAssertEqual([days[0].from, days[1].to], [90, 95])
+        XCTAssertEqual(days[0].to, days[1].from, accuracy: 0.001)
+    }
+
     func testFlatStretchesAreJoined() {
         let (history, nights) = read([
             sleep("1 00:00", 60), wake("1 01:00", 60, dark: true), sleep("1 01:01", 60),

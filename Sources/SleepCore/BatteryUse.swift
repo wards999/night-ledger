@@ -19,6 +19,12 @@ public struct BatteryStretch: Identifiable, Equatable, Sendable {
 
     public var hours: Double { end.timeIntervalSince(start) / 3600 }
 
+    /// The level part way through, taken as a straight line.
+    public func level(at date: Date) -> Double {
+        let part = date.timeIntervalSince(start) / max(1, end.timeIntervalSince(start))
+        return Double(from) + Double(to - from) * min(1, max(0, part))
+    }
+
     /// Oldest first, with no gaps between one recorded level and the next.
     public static func find(in history: SleepHistory, nights: [Night]) -> [BatteryStretch] {
         var nightOf: [Int: Int] = [:]
@@ -47,6 +53,62 @@ public struct BatteryStretch: Identifiable, Equatable, Sendable {
             }
         }
         return found
+    }
+}
+
+/// What the battery did in one calendar day. A stretch that crosses midnight is shared by time.
+public struct BatteryDay: Identifiable, Equatable, Sendable {
+    /// Percent and time on battery.
+    public struct Use: Equatable, Sendable {
+        public internal(set) var percent = 0.0
+        public internal(set) var seconds = 0.0
+    }
+
+    /// Midnight at the start of the day.
+    public let id: Date
+    /// The next midnight.
+    public let end: Date
+    /// The level at the first and last moments known that day.
+    public let from: Double
+    public internal(set) var to: Double
+    public internal(set) var asleep = Use()
+    public internal(set) var awake = Use()
+    public internal(set) var unknown = Use()
+    public internal(set) var charged = 0.0
+    public internal(set) var backgroundWakes = 0
+
+    /// Oldest first.
+    public static func list(_ stretches: [BatteryStretch], nights: [Night], calendar: Calendar = .current) -> [BatteryDay] {
+        var days: [BatteryDay] = []
+        for stretch in stretches {
+            var start = stretch.start
+            while start < stretch.end {
+                let midnight = calendar.startOfDay(for: start)
+                guard let next = calendar.date(byAdding: .day, value: 1, to: midnight), next > start else { break }
+                let end = min(next, stretch.end)
+                let from = stretch.level(at: start), to = stretch.level(at: end), seconds = end.timeIntervalSince(start)
+                if days.last?.id != midnight { days.append(BatteryDay(id: midnight, end: next, from: from, to: to)) }
+                let last = days.count - 1
+                days[last].to = to
+                switch stretch.kind {
+                case .asleep: days[last].asleep.add(from - to, seconds)
+                case .awake: days[last].awake.add(from - to, seconds)
+                case .unknown: days[last].unknown.add(from - to, seconds)
+                case .charging: days[last].charged += max(0, to - from)
+                }
+                start = end
+            }
+        }
+        let wakes = Dictionary(grouping: nights.flatMap(\.backgroundWakes)) { calendar.startOfDay(for: $0.date) }
+        for index in days.indices { days[index].backgroundWakes = wakes[days[index].id]?.count ?? 0 }
+        return days
+    }
+}
+
+extension BatteryDay.Use {
+    mutating func add(_ percent: Double, _ seconds: Double) {
+        self.percent += percent
+        self.seconds += seconds
     }
 }
 

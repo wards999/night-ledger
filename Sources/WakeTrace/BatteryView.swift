@@ -34,7 +34,7 @@ struct BatteryView: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         Tiles(use: BatteryUse(stretches: stretches, nights: model.nights, since: since))
-                        LevelChart(stretches: shown, span: span)
+                        LevelChart(stretches: shown, days: BatteryDay.list(stretches, nights: model.nights).filter { $0.end > span.lowerBound }, span: span)
                         LossChart(nights: nights.filter { $0.percentPerHour != nil }, span: span) {
                             model.show(SleepCard.night($0).id)
                         }
@@ -99,12 +99,19 @@ private struct Tiles: View {
 
 private struct LevelChart: View {
     let stretches: [BatteryStretch]
+    let days: [BatteryDay]
     let span: ClosedRange<Date>
     @State private var pointed: Date?
 
     var body: some View {
-        ChartCard(title: "Battery level", readout: readout, hint: "Point at the chart to see each moment") {
+        ChartCard(title: "Battery level", readout: nil, hint: "Point at a day for details") {
             Chart {
+                ForEach(days) { day in
+                    RectangleMark(xStart: .value("Start", max(day.id, span.lowerBound)), xEnd: .value("End", min(day.end, span.upperBound)),
+                                  yStart: .value("Bottom", 0), yEnd: .value("Top", 100))
+                        .foregroundStyle(day.id == here?.id ? Color.blue.opacity(0.14) : Color.gray.opacity(isBanded(day) ? 0.13 : 0))
+                        .accessibilityHidden(true)
+                }
                 ForEach(stretches) { line($0) }
             }
             .chartXScale(domain: span)
@@ -116,8 +123,10 @@ private struct LevelChart: View {
                 }
             }
             .dayAxis(span)
-            .pointing(at: $pointed)
-            .frame(height: 190)
+            .pointing(at: $pointed, boxAtTop: (level ?? 100) < 50, box: {
+                if let here { DayBox(day: here, moment: moment) }
+            })
+            .frame(height: 210)
         } legend: {
             Key("On battery") { Capsule().fill(.blue).frame(width: 16, height: 2.5) }
             Key("Plugged in or charged") {
@@ -140,14 +149,76 @@ private struct LevelChart: View {
         }
     }
 
-    private var readout: String? {
-        guard let pointed, let here = stretches.first(where: { $0.start <= pointed && pointed <= $0.end }) else { return nil }
-        let part = pointed.timeIntervalSince(here.start) / max(1, here.end.timeIntervalSince(here.start))
-        let time = pointed.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-        if here.kind == .charging { return "\(time) · plugged in or charged" }
-        if here.kind == .unknown { return "\(time) · not recorded" }
-        let level = Int((Double(here.from) + Double(here.to - here.from) * part).rounded())
-        return "\(time) · about \(level)% · \(here.kind == .asleep ? "asleep" : "awake")"
+    /// Every other day, but not in a month, where the bands would be thin stripes.
+    private func isBanded(_ day: BatteryDay) -> Bool {
+        guard span.upperBound.timeIntervalSince(span.lowerBound) < 9 * 86_400, let last = days.last else { return false }
+        return Int((last.id.timeIntervalSince(day.id) / 86_400).rounded()) % 2 == 1
+    }
+
+    private var here: BatteryDay? {
+        pointed.flatMap { now in days.first { $0.id <= now && now < $0.end } }
+    }
+
+    private var stretch: BatteryStretch? {
+        pointed.flatMap { now in stretches.first { $0.start <= now && now <= $0.end } }
+    }
+
+    private var level: Double? {
+        pointed.flatMap { stretch?.level(at: $0) }
+    }
+
+    private var moment: String? {
+        guard let pointed, let stretch, let level else { return nil }
+        let time = pointed.formatted(date: .omitted, time: .shortened)
+        return switch stretch.kind {
+        case .charging: "\(time) · plugged in or charged"
+        case .unknown: "\(time) · not recorded"
+        case .asleep: "\(time) · about \(Int(level.rounded()))% · asleep"
+        case .awake: "\(time) · about \(Int(level.rounded()))% · awake"
+        }
+    }
+}
+
+/// What the battery did on the day under the pointer.
+private struct DayBox: View {
+    let day: BatteryDay
+    let moment: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(day.id.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.headline)
+                if let moment { Text(moment).font(.callout).foregroundStyle(.secondary) }
+            }
+            Divider()
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                row("Battery", "\(percent(day.from)) to \(percent(day.to))")
+                if day.awake.seconds >= 60 { row("Used awake", used(day.awake)) }
+                if day.asleep.seconds >= 60 { row("Used asleep", used(day.asleep)) }
+                if day.unknown.percent >= 0.5 { row("Not recorded", percent(day.unknown.percent)) }
+                if day.charged >= 0.5 { row("Charged", "+" + percent(day.charged)) }
+                if day.backgroundWakes > 0 { row("Background wakes", "\(day.backgroundWakes)") }
+            }
+            .font(.callout)
+        }
+        .padding(12)
+        .frame(width: 250, alignment: .leading)
+        .background(.background, in: .rect(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary) }
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 3)
+    }
+
+    private func percent(_ value: Double) -> String { "\(Int(max(0, value).rounded()))%" }
+
+    private func used(_ use: BatteryDay.Use) -> String {
+        "\(percent(use.percent)) in \(ReportWriter.duration(Int(use.seconds)))"
+    }
+
+    private func row(_ name: String, _ value: String) -> some View {
+        GridRow {
+            Text(name).foregroundStyle(.secondary)
+            Text(value).fontWeight(.medium).monospacedDigit().lineLimit(1).frame(maxWidth: .infinity, alignment: .trailing)
+        }
     }
 }
 
@@ -377,13 +448,26 @@ private extension View {
 
     /// Tracks the pointer along the timeline and marks where it is.
     func pointing(at date: Binding<Date?>, click: @escaping () -> Void = {}) -> some View {
+        pointing(at: date, boxAtTop: false, click: click, box: { EmptyView() })
+    }
+
+    /// Also shows a box beside the pointer, on whichever side has room.
+    func pointing(at date: Binding<Date?>, boxAtTop: Bool, click: @escaping () -> Void = {},
+                  @ViewBuilder box: @escaping () -> some View) -> some View {
         chartOverlay { chart in
             GeometryReader { space in
                 if let anchor = chart.plotFrame {
                     let frame = space[anchor]
                     ZStack(alignment: .topLeading) {
                         if let now = date.wrappedValue, let x = chart.position(forX: now) {
+                            let isRight = x < frame.width / 2
                             Rectangle().fill(.secondary).frame(width: 1, height: frame.height).offset(x: x)
+                            box()
+                                .fixedSize()
+                                .frame(width: max(0, isRight ? frame.width - x - 14 : x - 14), height: frame.height,
+                                       alignment: Alignment(horizontal: isRight ? .leading : .trailing, vertical: boxAtTop ? .top : .bottom))
+                                .offset(x: isRight ? x + 14 : 0)
+                                .allowsHitTesting(false)
                         }
                         Rectangle().fill(.clear).contentShape(.rect)
                             .onContinuousHover { phase in

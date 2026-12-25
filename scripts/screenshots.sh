@@ -216,6 +216,7 @@ for day in range(7):
 LOG
 shoot battery-quiet --args -log "$PWD/build/quiet.log" -section battery
 shoot battery-quiet-dark --args -log "$PWD/build/quiet.log" -section battery -dark YES -pointAt 0.5
+shoot battery-day --args -log "$PWD/build/quiet.log" -section battery -pointAt 0.68
 shoot battery-month --args -example YES -section battery -batteryDays 30
 shoot battery-dark --args -example YES -section battery -dark YES -pointAt 0.97
 shoot nights-dark --args -example YES -section sleep -dark YES -pointAt 0.22

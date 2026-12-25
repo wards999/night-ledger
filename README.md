@@ -12,7 +12,7 @@ It was called Night Ledger up to version 0.4. Saved history and settings carry o
 
 - One plain verdict on the last seven days recorded, such as "Sleeping normally", with the sleep that explains any problem
 - A card for each sleep: battery lost, drain rating, background wakes, causes and settings to check
-- A Battery page: the level over the last 7 or 30 days, how fast each sleep used it, and averages asleep and awake. Each sleep has its own chart, with a tick for every background wake
+- A Battery page: the level over the last 7 or 30 days, with details of the day you point at, how fast each sleep used it, and averages asleep and awake. Each sleep has its own chart, with a tick for every background wake
 - A "Didn't sleep" card when the screen was off for an hour or more but the Mac stayed awake, naming the apps responsible
 - A "Woke straight away" card when sleep ended by itself within a minute, with what ended it
 - Each sleep compared with your usual, and the sleep settings that changed before it, whoever changed them, so you can see whether a change helped
