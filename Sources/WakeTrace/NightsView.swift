@@ -278,6 +278,7 @@ private struct NightDetail: View {
                     Text("\(NightText.wakes(night.backgroundWakes.count)), awake for \(ReportWriter.duration(night.secondsAwake)) in total")
                 }
 
+                if NightBatteryChart.canShow(night) { NightBatteryChart(night: night) }
                 if !night.warnings.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(night.warnings, id: \.self) {

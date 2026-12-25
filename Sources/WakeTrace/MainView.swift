@@ -24,6 +24,7 @@ struct MainView: View {
         } detail: {
             switch model.section ?? .nights {
             case .nights: NightsView(model: model)
+            case .battery: BatteryView(model: model)
             case .repeats: RepeatsView(model: model)
             case .history: HistoryView(model: model)
             case .awake: AwakeView(model: model)

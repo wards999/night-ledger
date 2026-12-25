@@ -4,6 +4,7 @@ import SleepCore
 
 enum Section: String, CaseIterable, Identifiable {
     case nights = "Sleep"
+    case battery = "Battery"
     case repeats = "Repeat causes"
     case history = "History"
     case awake = "Awake now"
@@ -14,6 +15,7 @@ enum Section: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .nights: "moon.zzz"
+        case .battery: "battery.75percent"
         case .repeats: "repeat"
         case .history: "list.bullet"
         case .awake: "cup.and.saucer"

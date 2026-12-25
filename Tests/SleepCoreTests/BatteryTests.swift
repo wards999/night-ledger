@@ -1,0 +1,58 @@
+import XCTest
+@testable import SleepCore
+
+final class BatteryTests: XCTestCase {
+    private func read(_ lines: [String]) -> (SleepHistory, [Night]) {
+        let history = HistoryBuilder.build(from: lines.joined(separator: "\n"))
+        return (history, NightBuilder.nights(in: history))
+    }
+    private func sleep(_ time: String, _ charge: Int, _ source: String = "Batt") -> String {
+        "2026-02-0\(time):00 +0000 Sleep               \tEntering Sleep state due to 'Clamshell Sleep' Using \(source) (Charge:\(charge)%) 10 secs"
+    }
+    private func wake(_ time: String, _ charge: Int, _ source: String = "BATT", dark: Bool = false) -> String {
+        "2026-02-0\(time):00 +0000 \(dark ? "DarkWake            \tDarkWake" : "Wake                \tWake") from Deep Idle [CDNVA] : due to lidopen Using \(source) (Charge:\(charge)%) 10 secs"
+    }
+
+    func testAsleepAwakeAndCharging() throws {
+        let (history, nights) = read([
+            sleep("1 00:00", 90), wake("1 04:00", 88, dark: true), sleep("1 04:01", 88), wake("1 08:00", 86), // Asleep: 4% in 8 hours.
+            sleep("1 10:00", 66), wake("1 12:00", 66), // Awake: 20% in 2 hours. Then a nap that loses nothing.
+            sleep("1 20:00", 95), // Charged since.
+        ])
+        let found = BatteryStretch.find(in: history, nights: nights)
+        XCTAssertEqual(found.map(\.kind), [.asleep, .asleep, .asleep, .awake, .asleep, .charging])
+        let use = BatteryUse(stretches: found, nights: nights, since: .distantPast)
+        XCTAssertEqual(try XCTUnwrap(use.asleepPerHour), 0.4, accuracy: 0.001) // 4% in 10 hours.
+        XCTAssertEqual(try XCTUnwrap(use.awakePerHour), 10, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(use.hoursAsleepFromFull), 250, accuracy: 0.1)
+        XCTAssertEqual(use.sleeps, 2)
+        XCTAssertNil(BatteryUse(stretches: found, nights: nights, since: .distantFuture).asleepPerHour)
+    }
+
+    func testFlatStretchesAreJoined() {
+        let (history, nights) = read([
+            sleep("1 00:00", 60), wake("1 01:00", 60, dark: true), sleep("1 01:01", 60),
+            wake("1 02:00", 60, dark: true), sleep("1 02:01", 60), wake("1 03:00", 59),
+        ])
+        let found = BatteryStretch.find(in: history, nights: nights)
+        XCTAssertEqual(found.map(\.to), [60, 59])
+        XCTAssertEqual(found[0].end, history.events[4].date)
+    }
+
+    func testARestartLeavesAGap() {
+        let (history, nights) = read([
+            wake("1 08:00", 80), "2026-02-01 09:00:00 +0000 Start               \tpowerd process is started", sleep("1 10:00", 70),
+        ])
+        XCTAssertTrue(BatteryStretch.find(in: history, nights: nights).isEmpty)
+    }
+
+    func testMainsIsNeverCountedAsUse() {
+        let (history, nights) = read([sleep("1 00:00", 100, "AC"), wake("1 08:00", 100, "AC"), sleep("1 10:00", 95)])
+        let found = BatteryStretch.find(in: history, nights: nights)
+        XCTAssertEqual(found.map(\.kind), [.charging, .charging])
+        let use = BatteryUse(stretches: found, nights: nights, since: .distantPast)
+        XCTAssertNil(use.asleepPerHour)
+        XCTAssertNil(use.awakePerHour)
+        XCTAssertNil(use.hoursAsleepFromFull)
+    }
+}

@@ -196,10 +196,13 @@ shoot power-nap-off --args -section settings -testNap 0
 shoot night-card --args -example YES -card night
 shoot awake-card --args -example YES -card awake
 shoot instant-card --args -example YES -card instant
+shoot battery-month --args -example YES -section battery -batteryDays 30
+shoot battery-dark --args -example YES -section battery -AppleInterfaceStyle Dark
+shoot nights-dark --args -example YES -section sleep -AppleInterfaceStyle Dark
 shoot history-weeks --args -example YES -section history -historyView Weeks
 shoot history-one-week --args -example YES -section history -showPeriod YES
 shoot history-months --args -example YES -section history -historyView Months
-for section in nights repeat history awake settings scheduled; do
+for section in nights battery repeat history awake settings scheduled; do
   shoot "$section" --args -example YES -section "$section"
 done
 
