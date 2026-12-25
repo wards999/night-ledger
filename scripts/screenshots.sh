@@ -172,6 +172,11 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
     sleep 1
   done
   sleep 10; screencapture -x shots/updated.png || true
+  if [ -z "$now" ] || [ "$(version)" != 99.0.0 ]; then
+    echo "UPDATE FAILED: version $(version), running: ${now:-nothing}, was $first"
+    ls -la /Applications ~/Library/Logs/DiagnosticReports | sed 's/^/UPDATE FAILED: /' || true
+    log show --last 2m --style compact --predicate 'eventMessage CONTAINS "Wake Trace" OR eventMessage CONTAINS "night-ledger"' | tail -40 | cut -c1-300 | sed 's/^/UPDATE FAILED: /' || true
+  fi
   [ "$(version)" = 99.0.0 ]
   [ -n "$now" ]
   [ "$now" != "$first" ]

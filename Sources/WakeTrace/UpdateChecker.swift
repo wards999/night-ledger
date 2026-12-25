@@ -186,11 +186,20 @@ enum UpdateChecker {
         return process.terminationStatus == 0
     }
 
-    /// A small shell waits for this copy to quit, deletes it and opens the new one.
+    /// A small shell waits for this copy to quit, deletes it and opens the new one. For a moment macOS
+    /// can think the old copy is still open and start nothing, so it looks and tries again.
     private static func reopen(_ app: URL, deleting old: URL) {
         let shell = Process()
         shell.executableURL = URL(filePath: "/bin/sh")
-        shell.arguments = ["-c", #"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; /bin/rm -rf "$2"; /usr/bin/open "$3""#,
+        shell.arguments = ["-c", #"""
+            while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+            /bin/rm -rf "$2"
+            for try in 1 2 3 4 5; do
+              /usr/bin/open "$3"
+              sleep 3
+              /usr/bin/pgrep -x -U "$(id -u)" WakeTrace >/dev/null && break
+            done
+            """#,
                            "sh", String(ProcessInfo.processInfo.processIdentifier), old.path, app.path]
         do {
             try shell.run()
