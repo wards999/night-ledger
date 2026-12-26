@@ -434,13 +434,11 @@ private extension View {
     func dayAxis(_ span: ClosedRange<Date>) -> some View {
         let length = span.upperBound.timeIntervalSince(span.lowerBound)
         let step = length > 20 * 86_400 ? 5 : length > 9 * 86_400 ? 2 : 1
-        let first = Calendar.current.startOfDay(for: span.lowerBound)
-        let middays = stride(from: 0, through: 31, by: step)
-            .compactMap { Calendar.current.date(byAdding: .day, value: $0, to: first)?.addingTimeInterval(12 * 3600) }
-            .filter { min($0.timeIntervalSince(span.lowerBound), span.upperBound.timeIntervalSince($0)) > length * 0.04 }
         return chartXAxis {
-            AxisMarks(values: middays) { _ in
-                AxisValueLabel(format: step > 1 ? .dateTime.day().month(.abbreviated) : .dateTime.weekday(.abbreviated).day(), anchor: .top)
+            AxisMarks(values: BatteryDay.labels(in: span, every: step)) { _ in
+                // Today's label can reach past the edge early in the day, and Charts would leave it out.
+                AxisValueLabel(format: step > 1 ? .dateTime.day().month(.abbreviated) : .dateTime.weekday(.abbreviated).day(),
+                               anchor: .top, collisionResolution: .disabled)
             }
         }
         .chartPlotStyle { $0.clipped() }

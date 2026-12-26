@@ -50,6 +50,27 @@ final class BatteryTests: XCTestCase {
         XCTAssertEqual(days[0].to, days[1].from, accuracy: 0.001)
     }
 
+    func testTodayIsAlwaysNamed() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        func at(_ day: Int, _ hour: Double) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: day))).addingTimeInterval(hour * 3600)
+        }
+        // 9:00 on the 26th, before midday: the day used to have no name.
+        let week = BatteryDay.labels(in: try at(19, 9)...at(26, 9), calendar: calendar)
+        XCTAssertEqual(week.map { calendar.component(.day, from: $0) }, Array(19...26))
+        XCTAssertEqual(week.first, try at(19, 16.5))
+        XCTAssertEqual(week[1], try at(20, 12))
+        XCTAssertEqual(week.last, try at(26, 4.5))
+        // Late in the evening, only a sliver of the first day shows.
+        let late = BatteryDay.labels(in: try at(19, 22)...at(26, 22), calendar: calendar)
+        XCTAssertEqual(late.map { calendar.component(.day, from: $0) }, Array(20...26))
+        // At midnight exactly, nothing of the new day shows yet.
+        XCTAssertEqual(BatteryDay.labels(in: try at(19, 0)...at(26, 0), calendar: calendar).last, try at(25, 12))
+        let month = BatteryDay.labels(in: try at(1, 9)...at(31, 9), every: 5, calendar: calendar)
+        XCTAssertEqual(month.map { calendar.component(.day, from: $0) }, [6, 11, 16, 21, 26, 31])
+    }
+
     func testFlatStretchesAreJoined() {
         let (history, nights) = read([
             sleep("1 00:00", 60), wake("1 01:00", 60, dark: true), sleep("1 01:01", 60),

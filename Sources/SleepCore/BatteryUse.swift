@@ -103,6 +103,23 @@ public struct BatteryDay: Identifiable, Equatable, Sendable {
         for index in days.indices { days[index].backgroundWakes = wakes[days[index].id]?.count ?? 0 }
         return days
     }
+
+    /// Where to name the days on a chart: the middle of the part of each day that shows. Counts back from the
+    /// last day, so that one always has a name, however early it is.
+    public static func labels(in span: ClosedRange<Date>, every step: Int = 1, calendar: Calendar = .current) -> [Date] {
+        let last = calendar.startOfDay(for: span.upperBound)
+        let room = span.upperBound.timeIntervalSince(span.lowerBound) * 0.025
+        var labels: [Date] = []
+        for back in stride(from: 0, through: 366, by: step) {
+            guard let day = calendar.date(byAdding: .day, value: -back, to: last),
+                  let next = calendar.date(byAdding: .day, value: 1, to: day), next > span.lowerBound else { break }
+            let start = max(day, span.lowerBound), end = min(next, span.upperBound)
+            let middle = start.addingTimeInterval(end.timeIntervalSince(start) / 2)
+            // A sliver of the first day has no room for its name.
+            if end > start, middle.timeIntervalSince(span.lowerBound) > room { labels.insert(middle, at: 0) }
+        }
+        return labels
+    }
 }
 
 extension BatteryDay.Use {

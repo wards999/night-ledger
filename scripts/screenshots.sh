@@ -199,7 +199,7 @@ shoot instant-card --args -example YES -card instant
 # A week like a healthy Mac's: long sleeps that lose almost nothing, short uses between, and a restart.
 python3 - > build/quiet.log <<'LOG'
 from datetime import datetime, timedelta
-now, level = datetime(2026, 3, 1, 20), 100.0
+now, level = datetime(2026, 3, 1, 12), 100.0 # Ends early on the last day, which must still have its name.
 def line(domain, text): print(f"{now:%Y-%m-%d %H:%M:%S} +0000 {domain:<20}\t{text} Using BATT (Charge:{round(level)}%)")
 for day in range(7):
     line("Sleep", "Entering Sleep state due to 'Clamshell Sleep'")
